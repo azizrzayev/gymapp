@@ -4,7 +4,8 @@ import * as E from '../js/engine.js';
 import * as S from '../js/store.js';
 import { EXERCISES } from '../js/exercises.js';
 globalThis.matchMedia ||= () => ({ matches: false });
-globalThis.document ||= { querySelectorAll: () => [] };
+globalThis.document ||= { querySelectorAll: () => [], addEventListener() {}, documentElement: {} };
+for (const n of ['IntersectionObserver', 'MutationObserver']) globalThis[n] ||= class { observe() {} };
 const { MISTAKES, OWN } = await import('../js/form.js');
 const s = (id, date, letter) => ({ id, type: 'strength', date, letter, minutes: 60, items: [] });
 

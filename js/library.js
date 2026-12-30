@@ -2,7 +2,7 @@
 import * as P from './plan.js';
 import * as E from './engine.js';
 import { formSlot, fillForms } from './form.js';
-import { thumb, toggle, wake } from './figures.js';
+import { thumb, toggle, turn, wake } from './view3d.js';
 import { $, esc, dateText, st, save, setsText, toast, nav, planToday } from './ui.js';
 import { applyVariant, addItem, setHomeItem } from './workout.js';
 import { homeOptions, homeVariant, fitsHome } from './home.js';
@@ -80,6 +80,7 @@ export const ACT = {
   },
   closebig: () => big.close(),
   playfig: b => toggle(b),
+  turnfig: b => turn(b),
   muscle: b => { group = b.dataset.id; nav.render(); },
   closepick: () => box.close(),
   swap: b => {

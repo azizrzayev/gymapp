@@ -17,7 +17,7 @@
 - `js/plan.js`: hərəkətlər, set və təkrarlar, mərhələlər, menyu
 - `js/engine.js`: cədvəl, çəki artımı, kalori məsləhəti (testlər: `npm test`)
 - `js/store.js`: yaddaş və ehtiyat nüsxəsi; `js/photodb.js`: şifrəli şəkil yaddaşı
-- `js/figures.js`: 173 hərəkətin vizualı; `js/form.js`: düzgün forma və səhvlər; `js/start.js`: qeydiyyat, gündəlik pəncərə, 12 həftənin təqvimi
+- `js/figures.js`: 173 hərəkətin 3D pozası; `js/view3d.js`: WebGL manken və fırlatma; `js/form.js`: düzgün forma və səhvlər; `js/start.js`: qeydiyyat, gündəlik pəncərə, 12 həftənin təqvimi
 - `js/home.js`: ev versiyası (hər zal hərəkətinin evdəki qarşılığı); `js/steps.js`: addımlar
 - `js/exercises.js`: hərəkət kitabxanası; `js/library.js`: kitabxana ekranı və əvəz seçimi
 - `js/insight.js`: şəkil + qeyd qaydaları; `js/photos.js`: İrəliləyiş ekranları və kamera

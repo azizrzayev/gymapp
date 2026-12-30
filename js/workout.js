@@ -2,7 +2,7 @@
 import * as P from './plan.js';
 import * as E from './engine.js';
 import { formSlot } from './form.js';
-import { thumb } from './figures.js';
+import { thumb } from './view3d.js';
 import { homeWorkout, homeVariant, homeOptions } from './home.js';
 import { $, esc, fmt, forInput, clock, today, st, save, recovering, isLight, isLong, bodyWeight, toast, hideToast, nav, unlockAudio, beep, keepAwake, releaseAwake, setsText, setText } from './ui.js';
 

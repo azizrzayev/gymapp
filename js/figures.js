@@ -1,22 +1,45 @@
-// Hər hərəkətin vizualı: başlanğıc və son vəziyyət, alət, işləyən əzələ, canlandırma.
-// Oynaqlar (100×100): h baş, n boyun, p çanaq, k diz, f ayaq, e dirsək, a əl, t ayaq ucu, x tutulan ucluq. 2: ikinci tərəf.
+// Hər hərəkətin 3D pozası: başlanğıc və son vəziyyət, alət, işləyən əzələ. Çəkmə view3d.js-dədir.
+// Oynaqlar yandan baxışda yazılıb (x irəli, y aşağı): h baş, n çiyin, p çanaq, k diz, f ayaq, e dirsək, a əl, t ayaq ucu, x tutulan ucluq.
+// 2: uzaq tərəf, yoxdursa yaxın tərəfin güzgüsüdür. Üçüncü rəqəm yana məsafədir, yazılmayıbsa oynaq uzunluğundan hesablanır.
 import { EXERCISES } from './exercises.js';
 
-/* ---------- Alətlər: oynaqların yerinə görə çəkilir ---------- */
-const P = d => `<path class="G" d="${d}"/>`, T = d => `<path class="g" d="${d}"/>`, D = d => `<path class="g dash" d="${d}"/>`;
-const O = (x, y, r = 3) => `<circle class="G" cx="${x}" cy="${y}" r="${r}"/>`;
-const dbAt = ([x, y]) => T(`M${x - 6} ${y + 1}h14`) + P(`M${x - 6} ${y - 3}v8M${x + 8} ${y - 3}v8`);
-const plAt = ([x, y]) => O(x, y, 8) + `<circle class="g" cx="${x}" cy="${y}" r="1.5"/>`;
-const kbAt = ([x, y]) => P(`M${x - 3} ${y + 5}v-5h6v5`) + O(x, y + 10, 5);
-const db = q => dbAt(q.a), dbs = q => dbAt(q.a) + dbAt(q.a2), pl = q => plAt(q.a), kb = q => kbAt(q.a);
-const cab = (X, Y, j = 'a') => q => D(`M${q[j][0]} ${q[j][1]}L${X} ${Y}`) + O(X, Y);
-const cab2 = (y, cross) => q => D(`M${q.a[0]} ${q.a[1]}L${cross ? 96 : 4} ${y}M${q.a2[0]} ${q.a2[1]}L${cross ? 4 : 96} ${y}`) + O(4, y) + O(96, y);
-const lev = (X, Y, j = 'a') => q => P(`M${X} ${Y}L${q[j][0]} ${q[j][1]}`) + O(X, Y) + O(q[j][0], q[j][1], 2);
-const pads = (...js) => q => js.map(j => O(q[j][0], q[j][1], 4)).join('');
-const barFront = q => P(`M${q.a[0] - 14} ${q.a[1]}H${q.a2[0] + 14}M${q.a[0] - 14} ${q.a[1] - 7}v14M${q.a2[0] + 14} ${q.a2[1] - 7}v14`);
-const back = q => plAt([q.n[0] - 4, q.n[1]]), rail = x => D(`M${x} -4V91`);
+/* ---------- Alətlər: hər hissə "x,y,z,x,y,z,radius,rəng,en,düz;" mətnidir, + ilə birləşir ---------- */
+const N = v => +v.toFixed(2);
+const tube = (a, b, r = .9, c = 'metal', sx = 1, flat = 0) => [...a, ...b].map(N).join() + `,${r},${c},${sx},${flat};`;
+const slab = (x, y, X, Y, half = 8) => tube([x, y, 0], [X, Y, 0], 2, 'pad', half / 2);
+const segs = d => {
+  const out = []; let x = 0, y = 0;
+  for (const [, c, args] of d.matchAll(/([MLhvHVlQ])([^MLhvHVlQ]*)/g)) {
+    const n = (args.match(/-?\d*\.?\d+/g) || []).map(Number), go = (X, Y) => { out.push([x, y, X, Y]); x = X; y = Y; };
+    if (c === 'M') [x, y] = n; else if (c === 'h') go(x + n[0], y); else if (c === 'v') go(x, y + n[0]); else if (c === 'H') go(n[0], y); else if (c === 'V') go(x, n[0]);
+    else if (c === 'Q') go(n[2], n[3]); else for (let i = 0; i < n.length; i += 2) c === 'l' ? go(x + n[i], y + n[i + 1]) : go(n[i], n[i + 1]);
+  }
+  return out.filter(([a, b, c, e]) => Math.hypot(a - c, b - e) > .1);
+};
+// Şaquli xətt iki dayaqdır, qalanı yastıqdır (skamya, söykənəcək, platforma).
+const P = d => segs(d).map(([x, y, X, Y]) => Math.abs(x - X) < 1 ? tube([x, y, 6.5], [X, Y, 6.5]) + tube([x, y, -6.5], [X, Y, -6.5]) : slab(x, y, X, Y)).join('');
+const R = (d, z = 0, r = 1) => segs(d).map(([x, y, X, Y]) => tube([x, y, z], [X, Y, z], r)).join('');
+const D = d => segs(d).map(([x, y, X, Y]) => tube([x, y, 0], [X, Y, 0], .45, 'cable')).join('');
+const O = (x, y, r = 3) => r > 8.5 ? tube([x, y, 0], [x, y + .1, 0], r, 'pad') : tube([x, y, -1.5], [x, y, 1.5], r, 'plate', 1, 1);
+const zbar = (x, y, half, r = 1) => tube([x, y, -half], [x, y, half], r, 'metal', 1, 1);
+const plAt = ([x, y]) => zbar(x, y, 25, .8) + [-1, 1].map(s => tube([x, y, 18 * s], [x, y, 21 * s], 8, 'plate', 1, 1) + tube([x, y, 21 * s], [x, y, 23 * s], 5.5, 'pad', 1, 1)).join('');
+const bell = ([x, y, z], ax) => { const v = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[ax], at = k => [x + v[0] * k, y + v[1] * k, z + v[2] * k]; return tube(at(-5), at(5), .8) + tube(at(-7), at(-3.5), 3.2, 'plate', 1, 1) + tube(at(3.5), at(7), 3.2, 'plate', 1, 1); };
+const hands = q => q.a2 && !q.pair ? [q.J.A[0]] : q.J.A;
+const db = q => hands(q).map(a => bell(a, q.ax || 'z')).join(''), dbs = q => q.J.A.map(a => bell(a, 'x')).join('');
+const dbV = q => bell([(q.J.A[0][0] + q.J.A[1][0]) / 2, q.a[1] + 3, 0], 'y');
+const pl = q => plAt(q.a);
+const kb = q => { const [x, y] = q.a; return tube([x, y, -3], [x, y, 3], .9) + tube([x, y, 3], [x, y + 5, 2.5], .9) + tube([x, y, -3], [x, y + 5, -2.5], .9) + tube([x, y + 9, 0], [x, y + 9.2, 0], 5, 'plate'); };
+const PART = { a: 'A', e: 'E', f: 'F', k: 'K' };
+const cab = (X, Y, j = 'a') => q => (q.one || (q[j + '2'] && j === 'f') ? [q.J[PART[j]][0]] : j === 'x' ? [q.x] : q.J[PART[j]]).map(p => tube([p[0], p[1], p[2] || 0], [X, Y, 0], .45, 'cable')).join('') + O(X, Y);
+const cabBar = (X, Y, half) => q => zbar(q.a[0], q.a[1], half) + tube([q.a[0], q.a[1], 0], [X, Y, 0], .45, 'cable') + O(X, Y);
+const cab2 = (X, Y, cross) => q => q.J.A.map((a, i) => { const z = (i ? -46 : 46) * (cross ? -1 : 1); return tube(a, [X, Y, z], .45, 'cable') + tube([X, Y, z - 1.5], [X, Y, z + 1.5], 3, 'plate', 1, 1); }).join('');
+const lev = (X, Y, j = 'a') => q => zbar(X, Y, 12, 1.6) + q.J[PART[j]].map((p, i) => tube([X, Y, i ? -11 : 11], p, 1) + tube([p[0], p[1], p[2] - 3], [p[0], p[1], p[2] + 3], 1.3, 'pad')).join('');
+const arms2 = (X, Y, Z) => q => q.J.A.map((a, i) => tube([X, Y, i ? -Z : Z], a, 1) + tube([a[0], a[1] - 4, a[2]], [a[0], a[1] + 4, a[2]], 1.3, 'pad')).join('');
+const pads = (...js) => q => js.filter(j => j.length === 1).map(j => { const [x, y] = q[j]; return j === 'e' ? q.J.E.map(p => tube([p[0] - 3, p[1], p[2] + 3 * Math.sign(p[2])], [p[0] + 8, p[1], p[2] + 3 * Math.sign(p[2])], 2.4, 'pad')).join('') : tube([x, y, -10], [x, y, 10], 3, 'pad'); }).join('');
+const back = q => plAt([q.n[0] - 5, q.n[1] - 1]), rail = x => R(`M${x} -4V91`, 24, .9) + R(`M${x} -4V91`, -24, .9);
 const all = (...f) => q => f.map(x => typeof x === 'string' ? x : x(q)).join('');
-const FLAT = P('M16 67h52M26 67v24M58 67v24'), SEAT = P('M34 77h24M46 77v14'), CHAIR = P('M30 77h28M30 77l-3-38M44 77v14'), INCL = P('M20 40l30 36h16M56 76v15'), HANG = P('M34 8h32'), BLOCK = P('M57 91v-5h18v5');
+const FLAT = P('M16 68h52M26 68v23M58 68v23'), SEAT = P('M34 78h24M46 78v13'), CHAIR = P('M30 78h28M30 76l-3-38M44 78v13'), INCL = P('M20 42l30 36h16M56 78v13'), HANG = zbar(50, 8, 26, 1.1) + R('M50 8V-8', 26) + R('M50 8V-8', -26), BLOCK = P('M57 87h18M59 88v3M73 88v3');
+const DIPS = [10, -10].map(z => tube([42, 53, z], [70, 53, z], 1.1) + tube([66, 53, z], [66, 91, z], 1.1)).join('');
 
 /* ---------- Duruşlar ---------- */
 const stand = { h: [50, 17], n: [50, 28], p: [50, 54], k: [51, 73], f: [50, 90], e: [51, 42], a: [52, 56] };
@@ -27,16 +50,13 @@ const hinge = { h: [73, 37], n: [64, 43], p: [38, 52], k: [48, 72], f: [48, 90] 
 const bent = { h: [71, 34], n: [62, 41], p: [38, 56], k: [50, 73], f: [47, 90] };
 const inc = { h: [25, 37], n: [32, 46], p: [54, 70], k: [73, 68], f: [74, 90] };
 const floor = { h: [16, 83], n: [26, 86], p: [52, 88], k: [66, 70], f: [74, 90], e: [38, 90], a: [50, 90] };
-const front = { h: [50, 17], n: [50, 28], p: [50, 54], k: [46, 72], f: [44, 90], k2: [54, 72], f2: [56, 90], e: [41, 42], a: [39, 55], e2: [59, 42], a2: [61, 55] };
-const frontSit = { h: [50, 25], n: [50, 36], p: [50, 68], k: [43, 72], f: [42, 90], k2: [57, 72], f2: [58, 90], e: [41, 50], a: [39, 63], e2: [59, 50], a2: [61, 63] };
 const split = { k: [57, 72], f: [61, 90], k2: [44, 73], f2: [36, 90] };
 const up1 = { h: [17, 49], n: [27, 54], p: [58, 67], k: [74, 76], f: [90, 88], e: [28, 72], a: [28, 90] };
 const down1 = { h: [16, 73], n: [27, 76], p: [58, 80], k: [74, 84], f: [90, 88], e: [39, 73], a: [28, 90] };
 const hang = { h: [58, 27], n: [50, 34], p: [50, 60], k: [50, 77], f: [44, 92], e: [50, 21], a: [50, 8] };
-// Öndən görünüşdə sağ tərəf solun güzgüsüdür.
-const mir = o => ({ ...o, ...Object.fromEntries(['e', 'a', 'k', 'f'].filter(j => o[j]).map(j => [j + '2', [100 - o[j][0], o[j][1]]])) });
 const F = (s, e, g, o = {}) => ({ s, e, g: g || (() => ''), ...o });
-const fr = (base, s, e, g, o) => F({ ...base, ...mir(s) }, { ...base, ...mir(e) }, g, { front: true, ...o });
+// Yana hərəkətlər: oynaqların yan məsafəsi də yazılır.
+const Z = (base, s, e, g, o) => F({ ...base, ...s }, { ...base, ...e }, g, { d3: true, yaw: 62, ...o });
 
 const squatBar = [{ ...stand, e: [42, 40], a: [47, 30] }, { ...squat, e: [41, 59], a: [47, 49] }];
 const benchArm = [{ ...lie, e: [35, 45], a: [35, 30] }, { ...lie, e: [44, 70], a: [40, 53] }];
@@ -60,7 +80,6 @@ const bridge = [floor, { ...floor, n: [26, 86], p: [50, 73], k: [68, 66], f: [74
 const ab = P('M22 77h56M50 77v14');
 const hipS = { h: [19, 49], n: [29, 56], p: [49, 80], k: [68, 62], f: [70, 90], e: [36, 70], a: [48, 72] }, hipE = { h: [18, 53], n: [29, 57], p: [54, 58], k: [72, 63], f: [72, 90], e: [40, 64], a: [53, 51] };
 const BENCHL = P('M10 63h20M15 63v28M26 63v28');
-const flyOpen = { e: [35, 34], a: [22, 31] }, flat2 = { h: [50, 58], n: [50, 64], p: [50, 69], k: [42, 75], f: [40, 90], k2: [58, 75], f2: [60, 90] };
 const quad = { h: [75, 55], n: [65, 60], p: [39, 63], k: [41, 88], f: [23, 88], k2: [41, 88], f2: [23, 88], e: [64, 73], a: [64, 90], e2: [64, 73], a2: [64, 90] };
 const wrist = { h: [55, 37], n: [49, 47], p: [42, 71], k: [64, 71], f: [64, 90], e: [51, 63], a: [66, 66] };
 const wristArm = [{ ...wrist, x: [73, 72] }, { ...wrist, x: [73, 59] }];
@@ -101,10 +120,7 @@ export const FIGURES = {
   'cable-pullthrough': F({ ...hinge, e: [56, 56], a: [45, 65] }, { ...stand, e: [53, 42], a: [55, 56] }, cab(6, 84)),
   'good-morning': F(squatBar[0], { ...hinge, e: [58, 55], a: [62, 43] }, q => plAt([q.n[0] - 3, q.n[1] - 2])),
   // Yan çiyin
-  lateral: fr(front, {}, { e: [34, 31], a: [20, 32] }, dbs), 'seated-lateral': fr(frontSit, {}, { e: [34, 39], a: [20, 40] }, all(P('M36 78h28M50 78v13'), dbs)),
-  'cable-lateral': F(front, { ...front, e2: [66, 31], a2: [80, 32] }, cab(8, 88, 'a2'), { front: true }),
-  'machine-lateral': fr(frontSit, { e: [41, 50], a: [46, 62] }, { e: [33, 38], a: [31, 52] }, all(P('M36 78h28M50 78v13'), pads('e', 'e2'))),
-  'upright-row': fr(front, { e: [40, 42], a: [44, 56] }, { e: [34, 32], a: [42, 38] }, q => P(`M${q.a[0] - 4} ${q.a[1]}H${q.a2[0] + 4}`) + D(`M50 ${q.a[1]}V88`) + O(50, 88)),
+  
   // Triseps
   pushdown: F(...pushArm, cab(68, 2)), 'rope-pushdown': F(pushArm[0], { ...pushArm[1], a: [56, 60] }, q => cab(68, 2)(q) + P(`M${q.a[0] - 3} ${q.a[1] + 5}l3-6l4 5`)),
   'overhead-ext': F({ ...sit, e: [45, 28], a: [32, 34] }, { ...sit, e: [45, 28], a: [45, 12] }, all(SEAT, q => P(`M${q.a[0] - 5} ${q.a[1] - 4}h10M${q.a[0] - 5} ${q.a[1] + 7}h10`) + T(`M${q.a[0]} ${q.a[1] - 4}v11`))),
@@ -114,7 +130,7 @@ export const FIGURES = {
   'dip-machine': F({ ...sit, e: [32, 50], a: [47, 55] }, { ...sit, e: [43, 58], a: [51, 70] }, all(CHAIR, lev(84, 62))),
   // Statik qarın
   plank: F({ h: [20, 64], n: [30, 70], p: [58, 74], k: [73, 79], f: [90, 87], e: [31, 88], a: [17, 88] }, null, null, { dir: -1 }), 'high-plank': F(up1, null, null, { dir: -1 }),
-  'side-plank': F({ h: [20, 50], n: [29, 57], p: [56, 71], k: [73, 79], f: [90, 88], e: [30, 88], a: [44, 89], e2: [34, 43], a2: [38, 29] }, null),
+  
   'hollow-hold': F({ h: [21, 76], n: [30, 82], p: [54, 88], k: [72, 81], f: [90, 73], e: [18, 72], a: [6, 65] }, null),
   'bear-hold': F({ h: [22, 53], n: [32, 57], p: [64, 59], k: [56, 82], f: [74, 88], e: [32, 73], a: [32, 90] }, null, null, { dir: -1 }),
   // Ayaq presi
@@ -176,31 +192,22 @@ export const FIGURES = {
   'cable-kickback': F({ h: [61, 20], n: [56, 30], p: [48, 54], k: [51, 73], f: [52, 88], k2: [49, 73], f2: [48, 90], e: [67, 39], a: [78, 46] }, { h: [61, 20], n: [56, 30], p: [48, 54], k: [31, 64], f: [16, 74], k2: [49, 73], f2: [48, 90], e: [67, 39], a: [78, 46] }, q => P('M80 40v51') + cab(94, 88, 'f')(q)),
   'kb-swing': F({ ...hinge, e: [55, 56], a: [42, 64] }, { ...stand, e: [64, 32], a: [78, 33] }, q => { const d = [q.a[0] - q.n[0], q.a[1] - q.n[1]], m = Math.hypot(...d) || 1; return O(q.a[0] + d[0] / m * 7, q.a[1] + d[1] / m * 7, 5); }),
   // Yan sağrı, iç bud
-  abduction: fr(frontSit, { k: [45, 72], f: [44, 90] }, { k: [31, 73], f: [28, 90] }, q => P('M34 78h32M50 78v13') + O(q.k[0] - 5, q.k[1]) + O(q.k2[0] + 5, q.k2[1])),
-  adduction: fr(frontSit, { k: [31, 73], f: [28, 90] }, { k: [45, 72], f: [44, 90] }, q => P('M34 78h32M50 78v13') + O(q.k[0] + 4, q.k[1]) + O(q.k2[0] - 4, q.k2[1])),
-  'cable-abduction': F({ ...front, e: [37, 38], a: [24, 45] }, { ...front, e: [37, 38], a: [24, 45], k2: [64, 69], f2: [79, 80] }, q => P('M22 40v51') + cab(6, 88, 'f2')(q), { front: true }),
-  clamshell: F({ h: [15, 80], n: [25, 83], p: [52, 85], k: [72, 88], f: [58, 91], k2: [72, 86], f2: [58, 90], e: [20, 90], a: [10, 90] }, { h: [15, 80], n: [25, 83], p: [52, 85], k: [72, 88], f: [58, 91], k2: [65, 68], f2: [59, 88], e: [20, 90], a: [10, 90] }),
+  
   // Baldır
   'standing-calf': F(...calf, q => BLOCK + P(`M${q.n[0] - 8} ${q.n[1] - 2}h16`) + D(`M${q.n[0] - 8} ${q.n[1] - 2}V-6`)), 'bw-calf': F(...calf, () => BLOCK),
   'db-calf': F({ ...calf[0], k2: [55, 73], f2: [40, 81] }, { ...calf[1], k2: [55, 61], f2: [40, 69] }, all(BLOCK, db)),
   'seated-calf': F({ ...sit, k: [66, 72], f: [64, 92], t: [75, 86] }, { ...sit, k: [66, 65], f: [67, 81], t: [75, 86] }, q => SEAT + P('M71 91v-4h16v4') + O(q.k[0], q.k[1] - 6, 4) + P(`M${q.k[0]} ${q.k[1] - 6}L92 70`)),
   'legpress-calf': F({ ...legp[1], k: [62, 58], f: [81, 48], t: [83, 37] }, { ...legp[1], k: [60, 57], f: [76, 43], t: [83, 37] }, () => P('M12 56l24 30M78 26l14 24')),
   // Sinə açma
-  'pec-deck': fr(frontSit, { e: [35, 40], a: [24, 32] }, { e: [40, 48], a: [48, 38] }, all(P('M36 78h28M50 78v13'), q => P(`M8 4L${q.a[0]} ${q.a[1]}M92 4L${q.a2[0]} ${q.a2[1]}`))),
-  'cable-fly': fr(front, flyOpen, { e: [40, 42], a: [48, 52] }, cab2(4)), 'low-cable-fly': fr(front, { e: [36, 40], a: [25, 50] }, { e: [40, 40], a: [48, 31] }, cab2(88)),
-  'db-fly': fr(flat2, { e: [36, 63], a: [22, 58] }, { e: [41, 50], a: [46, 36] }, all(P('M36 73h28M50 73v18'), q => O(...q.a, 5) + O(...q.a2, 5))),
-  'incline-fly': fr({ ...flat2, h: [50, 42], n: [50, 52], p: [50, 72] }, { e: [36, 51], a: [22, 46] }, { e: [41, 38], a: [46, 24] }, all(P('M40 40h20M40 40v38h20v-38M50 78v13'), q => O(...q.a, 5) + O(...q.a2, 5))),
+  
   // Düz qolla dartma
   'straight-pulldown': F({ h: [57, 21], n: [53, 31], p: [46, 55], k: [51, 73], f: [50, 90], e: [66, 26], a: [79, 21] }, { h: [57, 21], n: [53, 31], p: [46, 55], k: [51, 73], f: [50, 90], e: [57, 45], a: [58, 59] }, cab(92, 2)),
   'db-pullover': F({ ...lie, e: [33, 46], a: [35, 31] }, { ...lie, e: [20, 50], a: [6, 53] }, all(FLAT, q => P(`M${q.a[0] - 5} ${q.a[1] - 5}h10M${q.a[0] - 5} ${q.a[1] + 5}h10`) + T(`M${q.a[0]} ${q.a[1] - 5}v10`))),
   'machine-pullover': F({ ...sit, e: [55, 32], a: [47, 20] }, { ...sit, e: [57, 54], a: [59, 68] }, q => CHAIR + P(`M46 44L${q.e[0]} ${q.e[1]}`) + O(...q.e, 4) + O(46, 44)),
   // Trapesiya
-  'db-shrug': fr({ ...front, h: [50, 16] }, { n: [50, 31] }, {}, dbs), 'barbell-shrug': fr(front, {}, {}, barFront), 'machine-shrug': fr(front, {}, {}, all(D('M22 -4V91M78 -4V91'), barFront)),
   // Arxa çiyin
   'face-pull': F({ ...stand, e: [63, 26], a: [77, 24] }, { ...stand, e: [37, 25], a: [48, 14] }, cab(94, 16)),
-  'reverse-pecdeck': fr(frontSit, { e: [40, 46], a: [47, 36] }, { e: [35, 39], a: [21, 36] }, all(P('M36 78h28M50 78v13'), q => P(`M8 4L${q.a[0]} ${q.a[1]}M92 4L${q.a2[0]} ${q.a2[1]}`))),
-  'rear-fly': fr({ ...front, h: [50, 43], n: [50, 48], p: [50, 56] }, { e: [44, 61], a: [45, 75] }, { e: [35, 45], a: [20, 43] }, dbs),
-  'cable-rear': fr(front, { e: [39, 36], a: [47, 28] }, { e: [35, 30], a: [20, 31] }, cab2(4, true)),
+  
   // Ön çiyin
   'front-raise': F({ ...stand, a: [55, 56] }, { ...stand, e: [64, 30], a: [79, 28] }, db), 'cable-front-raise': F({ ...stand, a: [55, 56] }, { ...stand, e: [64, 30], a: [79, 28] }, cab(14, 88)),
   // Said
@@ -208,8 +215,6 @@ export const FIGURES = {
   'reverse-curl': F(curlArm[0], { ...curlArm[1], a: [64, 38] }, pl), 'cable-wrist': F(...wristArm, q => P('M30 77h24M42 77v14') + cab(92, 88, 'x')(q)),
   // Yan qarın
   pallof: F({ ...stand, e: [54, 44], a: [62, 35] }, { ...stand, e: [66, 33], a: [82, 35] }, cab(12, 12)),
-  woodchop: F({ ...front, e: [60, 21], a: [74, 15], e2: [64, 27], a2: [76, 18] }, { ...front, e: [38, 41], a: [27, 55], e2: [42, 45], a2: [30, 57] }, cab(95, 2), { front: true }),
-  'side-bend': F({ ...front, e: [38, 39], a: [46, 50] }, { ...front, h: [66, 22], n: [60, 31], e: [47, 38], a: [47, 52], e2: [67, 45], a2: [68, 60] }, q => dbAt(q.a2), { front: true }),
   bicycle: F({ ...floor, h: [24, 71], n: [31, 79], e: [40, 69], a: [28, 64], k: [54, 69], f: [71, 69], k2: [70, 82], f2: [88, 82] }, { ...floor, h: [24, 71], n: [31, 79], e: [40, 69], a: [28, 64], k: [70, 82], f: [88, 82], k2: [54, 69], f2: [71, 69] }),
   // Deadlift
   deadlift: F(bbDead, { ...stand, a: [55, 56] }, pl), trapbar: F({ h: [63, 37], n: [57, 47], p: [37, 65], k: [58, 70], f: [50, 90], e: [55, 63], a: [52, 79] }, { ...stand, a: [51, 56] }, pl),
@@ -222,7 +227,7 @@ export const FIGURES = {
   'pause-squat': F({ ...stand, e: [60, 40], a: [51, 33] }, { ...squat, e: [62, 58], a: [53, 53] }),
   'jump-squat': F({ ...squat, e: [42, 60], a: [30, 68] }, { h: [51, 5], n: [50, 16], p: [50, 42], k: [51, 61], f: [49, 77], t: [55, 82], e: [54, 31], a: [58, 44] }),
   'incline-pushup': F({ h: [20, 35], n: [28, 43], p: [56, 62], k: [73, 74], f: [90, 88], e: [30, 57], a: [26, 70] }, { h: [15, 56], n: [26, 60], p: [56, 71], k: [73, 79], f: [90, 88], e: [41, 60], a: [26, 70] }, () => P('M12 72h22M16 72v19M31 72v19'), { dir: -1 }),
-  'wide-pushup': fr({ h: [50, 57], n: [50, 66], p: [50, 72] }, { e: [35, 76], a: [30, 90], k: [47, 80], f: [46, 90] }, { e: [29, 77], a: [30, 90], k: [47, 84], f: [46, 90] }),
+  
   'towel-row': F({ h: [40, 47], n: [37, 58], p: [34, 86], k: [56, 80], f: [78, 87], t: [80, 77], e: [53, 64], a: [68, 70] }, { h: [36, 47], n: [34, 58], p: [34, 86], k: [56, 80], f: [78, 87], t: [80, 77], e: [24, 71], a: [42, 71] }, q => P(`M${q.a[0]} ${q.a[1]}L81 83`)),
   'bw-single-rdl': F({ ...stand, k2: [50, 73], f2: [48, 90] }, { h: [75, 41], n: [65, 46], p: [40, 51], k: [48, 71], f: [48, 90], k2: [22, 50], f2: [6, 47], e: [65, 60], a: [66, 74] }),
   'shoulder-tap': F({ ...up1, e2: [28, 72], a2: [28, 90] }, { ...up1, e: [15, 66], a: [27, 60], e2: [28, 72], a2: [28, 90] }, null, { dir: -1 }),
@@ -238,38 +243,77 @@ export const FIGURES = {
   'prone-y': F({ h: [74, 84], n: [64, 88], p: [38, 88], k: [22, 89], f: [6, 89], e: [79, 89], a: [93, 89] }, { h: [75, 78], n: [65, 84], p: [38, 88], k: [22, 89], f: [6, 89], e: [77, 74], a: [89, 63] }),
   superman: F({ h: [74, 84], n: [64, 88], p: [38, 88], k: [22, 89], f: [6, 89], e: [79, 89], a: [93, 89] }, { h: [75, 73], n: [65, 80], p: [39, 88], k: [22, 84], f: [7, 77], e: [79, 73], a: [92, 67] }),
 };
-// Çiyin qaldırmada çiyin xətti qalxır, qollar düz qalır.
-for (const id of ['db-shrug', 'barbell-shrug', 'machine-shrug']) {
-  Object.assign(FIGURES[id].s, { n: [50, 32], e: [41, 46], a: [39, 60], e2: [59, 46], a2: [61, 60] });
-  Object.assign(FIGURES[id].e, { n: [50, 26], e: [41, 39], a: [39, 53], e2: [59, 39], a2: [61, 53] });
-}
+const down = { e: [50, 42, 11], a: [51, 56, 12] }, out = { e: [51, 31, 23], a: [53, 32, 37] }, sitUp = { e: [47, 47, 23], a: [49, 48, 37] };
+const shrug = [{ ...stand, n: [50, 31], e: [50, 45, 11], a: [52, 59, 12] }, { ...stand, n: [50, 25], e: [50, 39, 11], a: [52, 53, 12] }];
+const knees = [{ k: [65, 71, 8], f: [65, 90, 8] }, { k: [61, 71, 19], f: [61, 90, 21] }], kneePads = q => SEAT + q.J.K.map((k, i) => tube([k[0], k[1] - 5, k[2] + (i ? -4 : 4)], [k[0], k[1] + 5, k[2] + (i ? -4 : 4)], 2.4, 'pad')).join('');
+Object.assign(FIGURES, {
+  lateral: Z(stand, down, out, dbs), 'seated-lateral': Z(sit, { e: [46, 58, 12], a: [47, 71, 14] }, sitUp, all(SEAT, dbs)),
+  'cable-lateral': Z({ ...stand, e2: [50, 42, -11], a2: [51, 56, -12] }, { e: [51, 42, 9], a: [56, 54, 1] }, out, q => tube(q.J.A[0], [54, 88, -40], .45, 'cable') + tube([54, 88, -41.5], [54, 88, -38.5], 3, 'plate', 1, 1)),
+  'machine-lateral': Z(sit, { e: [48, 57, 12], a: [61, 53, 10] }, { e: [48, 46, 23], a: [61, 45, 20] }, all(SEAT, pads('e'))),
+  'upright-row': Z(stand, { e: [52, 42, 12], a: [55, 55, 8] }, { e: [52, 32, 23], a: [56, 37, 13] }, q => zbar(...q.a.slice(0, 2), 17) + tube([q.a[0], q.a[1], 0], [62, 88, 0], .45, 'cable') + O(62, 88)),
+  abduction: Z(sit, ...knees, kneePads), adduction: Z(sit, knees[1], knees[0], q => SEAT + q.J.K.map((k, i) => tube([k[0], k[1] - 5, k[2] + (i ? 4 : -4)], [k[0], k[1] + 5, k[2] + (i ? 4 : -4)], 2.4, 'pad')).join('')),
+  'cable-abduction': Z({ ...stand, k2: [51, 73, -5], f2: [50, 90, -5], e: [50, 42, 13], a: [52, 53, 8], e2: [56, 40, -13], a2: [63, 47, -18] }, { k: [51, 73, 5], f: [50, 89, 6] }, { k: [51, 71, 13], f: [51, 86, 23] }, q => R('M63 44V91', -18) + tube(q.J.F[0], [50, 88, -40], .45, 'cable') + tube([50, 88, -41.5], [50, 88, -38.5], 3, 'plate', 1, 1)),
+  'pec-deck': Z(sit, { e: [47, 47, 23], a: [51, 38, 32] }, { e: [58, 48, 13], a: [65, 41, 3] }, all(CHAIR, arms2(38, 6, 20))),
+  'cable-fly': Z({ ...stand, ...split }, { e: [50, 34, 22], a: [54, 30, 35] }, { e: [58, 40, 14], a: [66, 47, 3] }, cab2(36, 2)), 'low-cable-fly': Z({ ...stand, ...split }, { e: [48, 41, 16], a: [47, 53, 22] }, { e: [60, 36, 13], a: [69, 30, 3] }, cab2(36, 88)),
+  'db-fly': Z(lie, { e: [33, 61, 22], a: [33, 55, 35] }, { e: [33, 48, 13], a: [34, 35, 4] }, all(FLAT, dbs), { yaw: -50 }), 'incline-fly': Z(inc, { e: [35, 46, 22], a: [37, 40, 35] }, { e: [42, 37, 13], a: [50, 27, 4] }, all(INCL, dbs)),
+  'db-shrug': Z({}, ...shrug, dbs, { yaw: -50 }), 'barbell-shrug': Z({}, { ...shrug[0], a: [57, 58, 11] }, { ...shrug[1], a: [57, 52, 11] }, pl, { yaw: -50 }), 'machine-shrug': Z({}, { ...shrug[0], a: [57, 58, 11] }, { ...shrug[1], a: [57, 52, 11] }, all(rail(57), pl), { yaw: -50 }),
+  'reverse-pecdeck': Z(sit, { e: [60, 47, 9], a: [73, 44, 6] }, sitUp, all(SEAT, slab(57, 44, 58, 64, 6), arms2(60, 6, 14)), { yaw: -50 }),
+  'rear-fly': Z(bent, { e: [62, 55, 10], a: [62, 69, 8] }, { e: [61, 41, 23], a: [62, 43, 37] }, dbs, { yaw: -40 }),
+  'cable-rear': Z(stand, { e: [61, 34, 6], a: [71, 28, -5] }, { e: [48, 32, 23], a: [52, 31, 37] }, cab2(78, 2, true), { yaw: -50 }),
+  woodchop: Z(stand, { e: [58, 25, 14], a: [62, 16, 22], e2: [58, 25, 3], a2: [62, 18, 19] }, { e: [58, 41, 3], a: [60, 53, -10], e2: [57, 41, -13], a2: [60, 55, -13] }, q => tube(q.J.A[0], [56, 2, 46], .45, 'cable') + tube([56, 2, 44.5], [56, 2, 47.5], 3, 'plate', 1, 1)),
+  'side-bend': Z(stand, { ...down, e2: [54, 40, -16], a2: [52, 52, -9] }, { n: [50, 30, 9], h: [50, 20, 14], e: [51, 44, 19], a: [51, 58, 21], e2: [54, 41, -10], a2: [52, 52, -8] }, q => bell(q.J.A[0], 'x')),
+  'wide-pushup': F(up1, down1, null, { dir: -1, hz: 19 }),
+  // Yan uzanış: çiyin xətti şaquli, sinə baxana tərəf.
+  'side-plank': F({ h: [18, 58], n: [28, 64], p: [56, 73], k: [73, 79], f: [90, 86], e: [26, 87], a: [28, 89, 13], e2: [33, 42], a2: [36, 28] }, null, null, { side: true, d3: true, yaw: -12 }),
+  clamshell: F({ h: [15, 78], n: [25, 81], p: [52, 83], k: [65, 86, 13], f: [78, 88, 1], k2: [65, 78, 13], f2: [78, 83, 1], e: [15, 89, 7], a: [9, 84, -1], e2: [33, 83, 13], a2: [41, 89, 19] }, { h: [15, 78], n: [25, 81], p: [52, 83], k: [65, 86, 13], f: [78, 88, 1], k2: [63, 67, 9], f2: [77, 82, 2], e: [15, 89, 7], a: [9, 84, -1], e2: [33, 83, 13], a2: [41, 89, 19] }, null, { side: true, d3: true, yaw: 158 }),
+});
+// Alətin 3D forması
+const GEAR = {
+  pulldown: all(SEAT, cabBar(55, -2, 20)), 'underhand-pulldown': all(SEAT, cabBar(57, -2, 13)), pushdown: cabBar(68, 2, 11), 'cable-curl': cabBar(84, 88, 13), 'straight-pulldown': cabBar(92, 2, 13), 'machine-row': all(SEAT, slab(56, 42, 57, 62, 6), lev(80, 12)),
+  'goblet': dbV,
+  'overhead-ext': all(SEAT, dbV),
+  'db-pullover': all(FLAT, dbV),
+  'hammer': db,
+  'chest-dip': () => DIPS,
+  'bar-dip': () => DIPS,
+  'tbar-row': q => R(`M12 90L${q.a[0] + 10} ${q.a[1] - 2}`) + O(q.a[0] + 8, q.a[1], 8) + zbar(...q.a, 9),
+  'landmine': q => R(`M95 90L${q.a[0]} ${q.a[1]}`) + O(q.a[0] + 4, q.a[1] + 9, 8),
+  'inverted-row': () => zbar(34, 41, 24) + R('M34 41V91', 24) + R('M34 41V91', -24),
+  'neutral-pulldown': all(SEAT, cab(55, -2)),
+  'rope-pushdown': cab(68, 2),
+  'rope-hammer': cab(84, 88),
+  'ez-curl': pl,
+  'pendulum': q => R(`M${q.n[0] - 8} ${q.n[1] - 4}L82 2`, 10) + R(`M${q.n[0] - 8} ${q.n[1] - 4}L82 2`, -10) + zbar(82, 2, 12, 1.6) + slab(q.n[0] - 8, q.n[1] - 4, q.p[0] - 8, q.p[1]) + P('M64 91l24-10'),
+  'hack-squat': q => slab(q.n[0] - 8, q.n[1] - 4, q.p[0] - 8, q.p[1]) + R('M24 12L52 90', 9) + R('M24 12L52 90', -9) + P('M64 91l24-10'),
+  'machine-hipthrust': q => BENCHL + tube([q.p[0], q.p[1] - 7, -10], [q.p[0], q.p[1] - 7, 10], 2.6, 'pad') + R(`M${q.p[0]} ${q.p[1] - 7}L92 80`, 14) + R(`M${q.p[0]} ${q.p[1] - 7}L92 80`, -14),
+  'back-machine': q => SEAT + tube([q.n[0] - 6, q.n[1] + 2, -9], [q.n[0] - 6, q.n[1] + 2, 9], 3, 'pad') + R(`M42 80L${q.n[0] - 6} ${q.n[1] + 2}`, 11) + R(`M42 80L${q.n[0] - 6} ${q.n[1] + 2}`, -11),
+  'seated-calf': q => SEAT + P('M69 88h18') + tube([q.k[0], q.k[1] - 7, -9], [q.k[0], q.k[1] - 7, 9], 2.8, 'pad') + R(`M${q.k[0]} ${q.k[1] - 7}L92 70`),
+  'standing-calf': q => BLOCK + [8, -8].map(z => tube([q.n[0] - 6, q.n[1] - 5, z], [q.n[0] + 6, q.n[1] - 5, z], 2, 'pad') + R(`M${q.n[0] - 6} ${q.n[1] - 5}V-8`, z)).join(''),
+  'towel-row': q => q.J.A.map(a => tube(a, [81, 84, a[2] > 0 ? 6 : -6], .8, 'pad')).join('') + tube([82, 84, -6], [82, 84, 6], .8, 'pad'),
+  'towel-curl': q => SEAT + q.J.A.map(a => tube(a, [q.k[0] - 5, q.k[1] + 5, a[2] > 0 ? 6 : -6], .8, 'pad')).join('') + tube([q.k[0] - 5, q.k[1] + 5, -6], [q.k[0] - 5, q.k[1] + 5, 6], .8, 'pad'),
+  'sliding-curl': q => tube([q.f[0] - 4, 92, 0], [q.f[0] + 5, 92, 0], .8, 'pad', 11),
+  'kb-swing': q => { const u = [q.a[0] - q.n[0], q.a[1] - q.n[1]], m = Math.hypot(...u) || 1; return tube([...q.a, 0], [q.a[0] + u[0] / m * 7, q.a[1] + u[1] / m * 7, 0], 1) + tube([q.a[0] + u[0] / m * 9, q.a[1] + u[1] / m * 9, 0], [q.a[0] + u[0] / m * 9.2, q.a[1] + u[1] / m * 9.2, 0], 5, 'plate'); },
+  'cable-kickback': q => R('M80 40V91') + cab(94, 88, 'f')(q),
+  'standing-legcurl': q => R('M72 40V91') + tube([q.f[0], q.f[1] - 2, 1], [q.f[0], q.f[1] - 2, 9], 3, 'pad') + O(62, 74) + R(`M62 74L${q.f[0]} ${q.f[1] - 2}`, 10),
+  'belt-squat': q => R('M74 44V91', 8) + R('M74 44V91', -8) + zbar(74, 44, 9) + D(`M${q.p[0] + 4} ${q.p[1]}L46 84`) + O(46, 85, 6),
+  'machine-crunch': q => CHAIR + tube([34, 14, -9], [34, 14, 9], 1.6) + q.J.A.map((a, i) => tube([34, 14, i ? -9 : 9], a, 1)).join(''),
+  'band-pullup': q => HANG + tube([46, 8, 5], [q.f[0], q.f[1], 5], .6, 'pad') + tube([46, 8, -5], [q.f[0], q.f[1], -5], .6, 'pad'),
+  'spanish-squat': q => [6, -6].map(z => tube([q.k[0] - 3, q.k[1], z], [94, 72, 0], .6, 'pad')).join('') + R('M94 60V91'),
+  'wrist-curl': q => P('M30 78h24M42 78v13') + zbar(...q.x, 12) + tube([...q.x, 11], [...q.x, 14], 3.5, 'plate', 1, 1) + tube([...q.x, -14], [...q.x, -11], 3.5, 'plate', 1, 1),
+  'reverse-wrist': q => P('M30 78h24M42 78v13') + zbar(...q.x, 12) + tube([...q.x, 11], [...q.x, 14], 3.5, 'plate', 1, 1) + tube([...q.x, -14], [...q.x, -11], 3.5, 'plate', 1, 1),
+  'cable-wrist': q => P('M30 78h24M42 78v13') + zbar(...q.x, 9) + tube([...q.x, 0], [92, 88, 0], .45, 'cable') + O(92, 88),
+};
+for (const id in GEAR) FIGURES[id].g = GEAR[id];
+FIGURES.concentration.s.e2 = FIGURES.concentration.e.e2 = [54, 59]; FIGURES.concentration.s.a2 = FIGURES.concentration.e.a2 = [63, 65];
+// Əllərin (hz) və ayaqların (fz) yana məsafəsi, qantelin istiqaməti (ax)
+const put = (key, list) => { for (const [v, ids] of Object.entries(list)) for (const id of ids.split(' ')) FIGURES[id][key] ??= isNaN(v) ? v : +v; };
+put('hz', { 1.5: 'goblet kb-goblet overhead-ext db-pullover landmine kb-deadlift kb-swing pallof', 2.5: 'diamond-pushup rope-pushdown rope-hammer cable-overhead crunch face-pull cable-pullthrough tbar-row row cable-front-raise', 4: 'ab-wheel front-squat bw-squat pause-squat', 6: 'close-bench skullcrusher ez-curl pushdown straight-pulldown underhand-pulldown plank', 11: 'pushup knee-pushup decline-pushup incline-pushup barbell-squat smith-squat box-squat good-morning ohp barbell-row', 13: 'bench-barbell smith-bench decline-press incline-barbell incline-smith pike-pushup', 15: 'pullup band-pullup pulldown smith-shoulder machine-pulldown', 10: 'chest-dip bar-dip high-plank inverted-row' });
+put('fz', { 8: 'goblet barbell-squat front-squat smith-squat db-squat box-squat kb-goblet bw-squat pause-squat jump-squat belt-squat legpress hack-squat pendulum kb-swing', 15: 'sumo', 9: 'plank high-plank shoulder-tap' });
+put('ax', { x: 'db-squat rdl single-rdl split-squat reverse-lunge walking-lunge bulgarian stepup db-calf db-row chest-supported-row kickback floor-press' .replace(' floor-press', ''), y: 'hammer' });
+FIGURES.abduction.yaw = FIGURES['cable-abduction'].yaw = -50; FIGURES.adduction.inner = true;
+for (const id of ['one-cable-row', 'one-pulldown', 'cable-kickback']) { FIGURES[id].s.one = true; if (FIGURES[id].e) FIGURES[id].e.one = true; }
 
-/* ---------- İşləyən əzələ ---------- */
 const mid = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-function muscle(q, group, fig) {
-  const side = fig.front ? 0 : fig.dir || 1;
-  // side +1: bədənin ön tərəfi, −1: arxa tərəfi
-  const seg = (a, b, from, to, face) => {
-    if (!a || !b) return '';
-    const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, ox = dy / m * 2.6 * face * side, oy = -dx / m * 2.6 * face * side;
-    const [x, y] = mid(a, b, from), [X, Y] = mid(a, b, to);
-    return `<path class="M" d="M${x + ox} ${y + oy}L${X + ox} ${Y + oy}"/>`;
-  };
-  const dot = (p, dx = 0) => `<circle class="MD" cx="${p[0] + dx}" cy="${p[1]}" r="5"/>`;
-  const both = (a, b, ...r) => seg(q[a], q[b], ...r) + (fig.front && q[b + '2'] ? seg(q[a + '2'] || q[a], q[b + '2'], ...r) : '');
-  return { quads: () => both('p', 'k', .15, .85, 1), hams: () => both('p', 'k', .15, .85, -1), calves: () => seg(q.k, q.f, .1, .6, -1),
-    glutes: () => { const m = mid(q.p, q.n, .05), dx = q.p[0] - q.n[0], dy = q.p[1] - q.n[1], l = Math.hypot(dx, dy) || 1; return dot([m[0] - dy / l * 3 * side, m[1] + dx / l * 3 * side]); },
-    chest: () => seg(q.n, q.p, .1, .42, 1), back: () => seg(q.n, q.p, .08, .62, -1), lower: () => seg(q.n, q.p, .55, 1, -1), core: () => seg(q.n, q.p, .42, .92, 1),
-    shoulder: () => dot(q.n), biceps: () => seg(q.n, q.e, .25, .9, 1), triceps: () => seg(q.n, q.e, .25, .9, -1), forearm: () => seg(q.e, q.a, .1, .85, 0) }[group]?.() || '';
-}
-
-/* ---------- Çəkmə ---------- */
-const line = (...p) => p.every(Boolean) ? `<path class="m" d="M${p.map(q => q.map(v => +v.toFixed(1)).join(' ')).join('L')}"/>` : '';
-function body(q, fig, group) {
-  const toe = q.t || (!fig.front && q.f[1] >= 88 && q.k[1] < q.f[1] - 10 && Math.abs(q.k[0] - q.f[0]) < 14 ? [q.f[0] + 7, 90.5] : null);
-  return `<path class="g" d="M4 93h92"/>${fig.g(q)}<g class="${fig.front ? '' : 'far'}">${line(q.p, q.k2, q.f2)}${line(q.n, q.e2, q.a2)}</g>${line(q.n, q.p, q.k, q.f)}${toe ? line(q.f, toe) : ''}${line(q.n, q.e, q.a)}${q.x ? line(q.a, q.x) : ''}<circle class="H" cx="${q.h[0]}" cy="${q.h[1]}" r="6.5"/>${muscle(q, group, fig)}`;
-}
-const svg = (inner, label, cls = '') => `<svg class="fig ${cls}" viewBox="0 -10 100 106" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${inner}</svg>`;
 
 // Aralıq vəziyyət: sərbəst əl və ayaq qövslə, yerdə və ya alətdə sabit olan düz xəttlə hərəkət edir.
 const arc = (p0, c0, p1, c1, p, t) => {
@@ -285,12 +329,26 @@ const joint = (r, m, x, l1, l2) => {
   return [r[0] + dx / len * c - dy / len * h * side, r[1] + dy / len * c + dx / len * h * side];
 };
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// Yana hərəkətlər üçün eyni qövs 3D-də: istiqamət fırlanır, uzunluq qorunur.
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0)], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, (a[2] || 0) + (b[2] || 0) * k], len = v => Math.hypot(v[0], v[1], v[2] || 0), unit = v => { const l = len(v) || 1; return v.map(x => x / l); };
+const slerp = (u, v, t) => { const a = unit(u), b = unit(v), c = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), o = Math.acos(c), l = len(u) * (1 - t) + len(v) * t; if (o < .001) return a.map(x => x * l); const p = Math.sin((1 - t) * o) / Math.sin(o), r = Math.sin(t * o) / Math.sin(o); return a.map((x, i) => (x * p + b[i] * r) * l); };
+function between3(s, e, t) {
+  const q = {}, z3 = p => [p[0], p[1], p[2] || 0];
+  for (const j of Object.keys(s)) { if (typeof s[j] === 'boolean') { q[j] = s[j]; continue; } const a = z3(s[j]), b = z3(e[j] || s[j]); q[j] = a.map((x, i) => x + (b[i] - x) * t); }
+  for (const [r, m, x, off] of [['n', 'e', 'a', 8.5], ['n', 'e2', 'a2', -8.5], ['p', 'k', 'f', 4.5], ['p', 'k2', 'f2', -4.5]]) {
+    if (s[m]?.[2] === undefined) { if (s[m]) { q[m] = q[m].slice(0, 2); q[x] = q[x].slice(0, 2); } continue; }
+    const R = o => { const c = z3(o[r]); c[2] += off; return c; }, S = { ...s }, X = { ...s, ...e };
+    q[m] = add(R(q), slerp(sub(z3(S[m]), R(S)), sub(z3(X[m]), R(X)), t)); q[x] = add(q[m], slerp(sub(z3(S[x]), z3(S[m])), sub(z3(X[x]), z3(X[m])), t));
+  }
+  return q;
+}
 export function between(fig, t) {
   const { s, e } = fig, q = {};
-  for (const j of Object.keys(s)) q[j] = mid(s[j], e[j] || s[j], t);
-  q.n = arc(s.p, s.n, e.p, e.n, q.p, t); q.h = arc(s.n, s.h, e.n, e.h, q.n, t);
-  if (!t) return { ...s };
+  if (!t || !e) return { ...s };
   if (t === 1) return { ...s, ...e };
+  if (fig.d3) return between3(s, e, t);
+  for (const j of Object.keys(s)) q[j] = typeof s[j] === 'boolean' ? s[j] : mid(s[j], e[j] || s[j], t);
+  q.n = arc(s.p, s.n, e.p, e.n, q.p, t); q.h = arc(s.n, s.h, e.n, e.h, q.n, t);
   for (const [root, a, b] of [['n', 'e', 'a'], ['n', 'e2', 'a2'], ['p', 'k', 'f'], ['p', 'k2', 'f2']]) {
     if (!s[b] || !e[b]) continue;
     if (gap(s[b], e[b]) < 5) {
@@ -307,39 +365,62 @@ export function between(fig, t) {
 const groupOf = {};
 for (const ex of Object.values(EXERCISES)) for (const v of ex.variants) groupOf[v.id] = ex.group;
 
-export const thumb = id => svg(body(FIGURES[id].e || FIGURES[id].s, FIGURES[id], groupOf[id]), '', 'thumb');
-export function visual(v) {
-  const f = FIGURES[v.id], g = groupOf[v.id];
-  if (!f.e) return `<div class="viz one">${svg(body(f.s, f, g), `${v.name}: düzgün vəziyyət`)}</div>`;
-  return `<div class="viz"><button class="play" data-act="playfig" data-id="${v.id}" aria-label="${v.name}: hərəkəti dayandır və ya davam etdir" aria-pressed="true">${svg(body(f.s, f, g), '', 'anim')}<span>Dayandır</span></button>
-    <div class="frames"><figure>${svg(body(f.s, f, g), `${v.name}: başlanğıc`)}<figcaption>1. Başlanğıc</figcaption></figure><figure>${svg(body(f.e, f, g), `${v.name}: son vəziyyət`)}<figcaption>2. Son vəziyyət</figcaption></figure></div></div>`;
+export const groupFor = id => groupOf[id];
+
+/* ---------- 2D poza → 3D oynaqlar ---------- */
+export function lift(q, fig) {
+  const s = fig.dir || 1, ax = unit(sub(q.p, q.n)), side = !!fig.side;
+  // L: bədənin yan istiqaməti, F: sinənin baxdığı tərəf
+  const L = side ? [-ax[1] * Math.sign(ax[0] || 1), ax[0] * Math.sign(ax[0] || 1), 0] : unit([0 - ax[0] * ax[2], 0 - ax[1] * ax[2], 1 - ax[2] * ax[2]]), front = side ? [0, 0, 1] : [ax[1] * s, -ax[0] * s, 0];
+  const at = (p, off) => p[2] !== undefined && !side ? [p[0], p[1], p[2]] : side ? add([p[0], p[1], p[2] || 0], [0, 0, 0]) : [p[0], p[1], off];
+  const J = { h: add(q.h, [0, 0, 0]), n: add(q.n, [0, 0, 0]), p: add(q.p, [0, 0, 0]), L, front, side: s, S: [], H: [], E: [], A: [], K: [], F: [], T: [], X: [] };
+  const miss = (l, a, b) => Math.sqrt(Math.max(0, l * l - (a[0] - b[0]) ** 2 - (a[1] - b[1]) ** 2));
+  for (const i of [0, 1]) {
+    const m = i ? -1 : 1, e2 = i && q.e2, k2 = i && q.k2, e = e2 || q.e, a = e2 ? q.a2 : q.a, k = k2 || q.k, f = k2 ? q.f2 : q.f, flip = p => p[2] !== undefined && i && !side ? [p[0], p[1], -p[2]] : p;
+    const S = add(J.n, L, 8.5 * m), H = add(J.p, L, 4.5 * m); J.S.push(S); J.H.push(H);
+    const E = e2 ? e : flip(e), A = e2 ? a : flip(a), K = k2 ? k : flip(k), T = k2 ? f : flip(f);
+    const hz = fig.hz ?? 9.5, fz = fig.fz ?? 6;
+    // dirsək və diz: yan baxışda qısalan hissə yana açılmadır
+    const ez = Math.min(8.5 + miss(16, q.n, e), hz + miss(16, e, a) + 2, 17), kz = Math.min(4.5 + miss(18.5, q.p, k), 4.5 + Math.max(1, fz - 4.5) + 2);
+    J.E.push(at(E, ez * m)); J.A.push(at(A, hz * m));
+    if (side && K[2] === undefined) { J.K.push(add([...K, 0], L, 3.5 * m)); J.F.push(add([...T, 0], L, 2.6 * m)); } else { J.K.push(at(K, kz * m)); J.F.push(at(T, fz * m)); }
+    // ayaq pəncəsi
+    const kk = J.K[i], ff = J.F[i], sh = unit(sub(ff, kk)); let toe;
+    if (q.t && !k2) toe = [q.t[0], q.t[1], ff[2] * 1.15];
+    else if (side) toe = add(ff, [0, 0, 7]);
+    else if (ff[1] >= 86 && kk[1] < ff[1] - 10 && s === 1 && Math.abs(kk[0] - ff[0]) < 15) toe = [ff[0] + 8, 90.5, ff[2] * 1.25];
+    else { toe = add(ff, [sh[1] * s * 7, -sh[0] * s * 7, 0]); toe[1] = Math.min(toe[1], 91); if (len(sub(toe, ff)) < 4.5) toe = add(ff, sh, 7); toe[1] = Math.min(toe[1], 91); }
+    J.T.push(toe); J.X.push(q.x ? [q.x[0], q.x[1], J.A[i][2]] : null);
+  }
+  return J;
 }
 
-/* ---------- Canlandırma: yalnız açıq və ekranda olan sxemlər ---------- */
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const ease = x => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2;
-export function phase(ms) { const c = ms % 4400; return c < 400 ? 0 : c < 2000 ? ease((c - 400) / 1600) : c < 2400 ? 1 : c < 4400 ? ease(1 - (c - 2400) / 2000) : 0; }
-let running = false, last = 0;
-function loop(now) {
-  const list = [...document.querySelectorAll('.play[aria-pressed=true]')].filter(b => b.offsetParent);
-  if (!list.length) { running = false; return; }
-  if (now - last > 32) {
-    last = now;
-    for (const b of list) {
-      const r = b.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) continue;
-      const f = FIGURES[b.dataset.id];
-      b.firstElementChild.innerHTML = body(between(f, phase(now)), f, groupOf[b.dataset.id]);
-    }
+/* ---------- Bədən və alət hissələri: view3d.js bunları çəkir ---------- */
+export function parts(q, fig, group) {
+  if (fig.inner && group) group = 'inner';
+  const J = lift(q, fig), s = J.side, out = [];
+  const bone = (a, b, r, o = {}) => out.push({ a, b, r, sx: 1, u: J.L, flat: 0, c: 'body', ...o });
+  const face = (a, b, f) => { const d = unit(sub(b, a)); return fig.side ? J.front.map(x => x * f) : unit([d[1] * f * s, -d[0] * f * s, 0]); };
+  const on = (g, a, b, f, t0, t1) => g === group ? { hi: { d: f ? face(a, b, f) : [0, 0, 0], all: !f, t0, t1 } } : {};
+  const F = J.front, B = F.map(x => -x), T = t => add(J.n, sub(J.p, J.n), t);
+  const torso = { chest: on('chest', J.n, J.p, 1, -.2, .42), back: on('back', J.n, J.p, -1, -.2, .66), lower: on('lower', J.n, J.p, -1, .55, 1.2), core: on('core', J.n, J.p, 1, .42, 1.05) }[group] || {};
+  bone(T(.1), T(.94), [5.6, 4.3, 4.9], { sx: 1.65, ...torso });
+  bone(add(J.H[0], J.L, .5), add(J.H[1], J.L, -.5), [5, 4.9, 5], group === 'glutes' ? { hi: { d: B, all: false, t0: -1, t1: 2 } } : {});
+  bone(J.n, J.h, [2.9, 2.5, 2.6]);
+  const up = unit(sub(J.h, J.n)), nose = fig.side ? [0, 0, 1] : [-up[1] * s, up[0] * s, 0];
+  bone(add(J.h, up, -1), add(J.h, up, 2.5), [4.9, 5.3, 5.1]); bone(add(J.h, nose, 4.8), add(J.h, nose, 5.5), [1.1, 1.1, 1]);
+  for (const i of [0, 1]) {
+    const m = i ? -1 : 1, S = J.S[i], E = J.E[i], A = J.A[i], K = J.K[i], f = J.F[i], H = J.H[i];
+    bone(add(J.n, J.L, 3 * m), S, [3.8, 3.7, 3.5]);
+    bone(add(S, J.L, -.6 * m), add(S, sub(E, S), .24), [4, 4, 3.2], on('shoulder', 0, 0, 0, -1, 2));
+    const pec = add(T(.2), J.L, 4 * m); bone(add(add(pec, F, 2.8), J.L, -1.5 * m), add(add(pec, F, 2.5), J.L, 1.8 * m), [3.5, 3.5, 3.3], { ...(group === 'chest' ? { hi: { d: [0, 0, 0], all: true, t0: -1, t1: 2 } } : {}) });
+    const gl = add(add(H, B, 2.8), J.L, -.3 * m); bone(gl, add(gl, sub(K, H), .1), [4.5, 4.5, 4.2], on('glutes', 0, 0, 0, -1, 2));
+    const arm = { biceps: on('biceps', S, E, 1, .12, .92), triceps: on('triceps', S, E, -1, .1, .95) }[group] || {};
+    bone(S, E, [3.2, 3.2, 2.3], arm); bone(E, A, [2.5, 2.4, 1.6], on('forearm', 0, 0, 0, -1, .9)); bone(A, J.X[i] || add(A, unit(sub(A, E)), 2.6), [2, 2.1, 1.7]);
+    const leg = { quads: on('quads', H, K, 1, .08, .95), hams: on('hams', H, K, -1, .1, .95), inner: { hi: { d: J.L.map(x => -x * m), t0: .05, t1: .95 } } }[group] || {};
+    bone(H, K, [5.1, 4.7, 3.2], leg); bone(K, f, [3.2, 3.3, 1.9], on('calves', K, f, -1, -.05, .68)); bone(f, J.T[i], [2.1, 2, 1.5]);
   }
-  requestAnimationFrame(loop);
-}
-export function wake(root) {
-  if (still.matches) root.querySelectorAll('.play').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.lastElementChild.textContent = 'Oynat'; });
-  if (!running) { running = true; requestAnimationFrame(loop); }
-}
-export function toggle(b) {
-  const on = b.getAttribute('aria-pressed') !== 'true';
-  b.setAttribute('aria-pressed', on); b.lastElementChild.textContent = on ? 'Dayandır' : 'Oynat';
-  if (on && !running) { running = true; requestAnimationFrame(loop); }
+  const g = fig.g({ ...q, J, pair: !q.a2, ax: fig.ax });
+  for (const x of g.split(';').filter(Boolean)) { const v = x.split(','), n = v.slice(0, 7).map(Number); out.push({ a: n.slice(0, 3), b: n.slice(3, 6), r: [n[6], n[6], n[6]], c: v[7], sx: +v[8], flat: +v[9], u: [0, 0, 1] }); }
+  return out;
 }

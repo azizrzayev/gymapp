@@ -1,7 +1,7 @@
 // Düzgün forma və ən çox edilən səhvlər (hərəkət növü üzrə). Hərəkətin öz izahı exercises.js-dəki "tip"-dir.
 import { CUES, GROUPS } from './plan.js';
 import { EXERCISES } from './exercises.js';
-import { visual } from './figures.js';
+import { visual } from './view3d.js';
 
 const MISTAKES = {
   squat: ['Dizlər içəri yığılır', 'Bel yumrulanır, daban qalxır'], bench: ['Dirsəklər 90° yana açılır', 'Çəkini sinədən sıçradırsan'],
@@ -43,7 +43,7 @@ function formHtml(slot, id) {
   const ex = EXERCISES[slot], v = ex.variants.find(x => x.id === id);
   const good = [...new Set([v.tip, ...(ex.timed || CUE_SKIP.has(id) || (v.bw && ex.cue === 'tempo') ? [] : [CUES[ex.cue]]), ex.timed ? 'Rahat nəfəs al, forma pozulanda dayan.' : v.bw ? 'Geri qayıdışı 2–3 saniyəyə nəzarətlə et.' : id === 'kb-swing' ? 'Hərəkət sürətlidir, amma bel düz qalır.' : CUES.tempo])];
   const li = (list, cls, mark) => `<ul class="form ${cls}">${list.map(x => `<li><b aria-hidden="true">${mark}</b><span>${x}</span></li>`).join('')}</ul>`;
-  return `${visual(v)}<p class="works"><i></i>İşləyən əsas əzələ: ${GROUPS[ex.group].toLowerCase()}</p><h4>Düzgün forma</h4>${li(good, 'good', '✓')}<h4>Bunlardan qaç</h4>${li(OWN[id] || MISTAKES[slot], 'bad', '×')}`;
+  return `${visual(v)}<p class="works"><i></i>İşləyən əsas əzələ: ${id === 'adduction' ? 'iç bud' : GROUPS[ex.group].toLowerCase()}</p><h4>Düzgün forma</h4>${li(good, 'good', '✓')}<h4>Bunlardan qaç</h4>${li(OWN[id] || MISTAKES[slot], 'bad', '×')}`;
 }
 export function fillForms(root) {
   root.querySelectorAll('[data-form]:empty').forEach(el => { el.innerHTML = formHtml(...el.dataset.form.split('/')); });
