@@ -26,7 +26,7 @@ function onFix({ coords: c }) {
   const l = st().live;
   if (l?.since && l.gps) {
     const before = l.track.splits.length;
-    G.addFix(l.track, { lat: c.latitude, lon: c.longitude, acc: c.accuracy, alt: c.altitude, altAcc: c.altitudeAccuracy, sec: activeSec(l) }, l.kind);
+    G.addFix(l.track, { lat: c.latitude, lon: c.longitude, acc: c.accuracy, alt: c.altitude, altAcc: c.altitudeAccuracy, speed: c.speed, sec: activeSec(l) }, l.kind);
     if (l.track.splits.length > before) beep();
     announce(l);
   }

@@ -73,6 +73,44 @@ test('GPS: məsafə, kilometr bölgüsü, titrəmə və sıçrayış', () => {
   assert.equal(t.dist, d, 'pauzada qət edilən yol sayılmır');
 });
 
+// GPS xətası: yavaş sürüşmə və kiçik titrəmə, təkrarlanan təsadüfi ədədlərlə
+function noisy(kind, v, [acc, slow, fast], secs, path = s => [s, 0]) {
+  let sum = 0;
+  for (let q = 1; q <= 12; q++) {
+    let seed = q * 7919, ex = 0, ey = 0;
+    const u = () => (seed = seed * 16807 % 2147483647) / 2147483647, n = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+    const t = G.newTrack(), a = Math.exp(-1 / 40), b = slow * Math.sqrt(1 - a * a);
+    for (let i = 0; i < secs; i++) {
+      ex = ex * a + n() * b; ey = ey * a + n() * b;
+      const [x, y] = path(v * i);
+      G.addFix(t, { lat: 40.38 + (x + ex + n() * fast) * M, lon: 49.85 + (y + ey + n() * fast) / 84700, acc, alt: null, altAcc: null, sec: i }, kind);
+    }
+    G.breakTrack(t); sum += t.dist;
+  }
+  return sum / 12;
+}
+const OPEN = [5, 2, 0.3], MID = [10, 4, 0.7], CITY = [20, 8, 1.5];
+test('GPS: titrəmə məsafəni şişirtmir', () => {
+  const round = s => [60 * Math.sin(s / 60), 60 - 60 * Math.cos(s / 60)];
+  for (const [noise, max] of [[OPEN, 0.02], [MID, 0.035], [CITY, 0.07]]) for (const [kind, v] of [['walk', 1.4], ['walk', 0.9], ['run', 2.8], ['bike', 6]]) for (const path of [undefined, round]) {
+    const real = v * 1199, off = noisy(kind, v, noise, 1200, path) / real - 1;
+    assert.ok(Math.abs(off) < max, `${kind} ${v} acc ${noise[0]} ${path ? 'dairə' : 'düz'}: ${(off * 100).toFixed(1)}%`);
+  }
+});
+test('GPS: yerində duranda məsafə artmır, dayanandan sonra yol itmir', () => {
+  for (const [noise, max] of [[OPEN, 5], [MID, 20], [CITY, 60]]) { const d = noisy('walk', 0, noise, 600); assert.ok(d < max, `acc ${noise[0]}: ${d.toFixed()} m`); }
+  const t = G.newTrack(); let sec = 0;
+  for (let i = 0; i <= 100; i++) G.addFix(t, fix(i * 1.4, sec++, { speed: 1.4 }), 'walk');
+  for (let i = 0; i < 60; i++) G.addFix(t, fix(140, sec++, { speed: 0 }), 'walk');
+  for (let i = 1; i <= 100; i++) G.addFix(t, fix(140 + i * 1.4, sec++, { speed: 1.4 }), 'walk');
+  G.breakTrack(t);
+  assert.ok(Math.abs(t.dist - 280) < 5, String(t.dist));
+  assert.equal(t.pts.at(-1), null);
+  const old = G.newTrack(); // köhnə versiyada başlanmış qeyd də davam edir
+  delete old.win; delete old.near;
+  assert.equal(G.addFix(old, fix(0, 0), 'walk'), 'ok');
+});
+
 test('GPS: qalxış, eniş və meyillilik', () => {
   const t = G.newTrack();
   for (let i = 0; i <= 60; i++) G.addFix(t, fix(i * 10, i * 4, { alt: 100 + i * 0.5, altAcc: 5 }), 'run');

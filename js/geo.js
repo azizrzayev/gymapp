@@ -13,15 +13,14 @@ export function haversine(a, b) {
 // pts: [en, uzunluq, məsafə, hündürlük|null] və ya null (pauza, xətt kəsilir)
 export const newTrack = () => ({ dist: 0, up: 0, down: 0, pts: [], last: null, alt: null, altRef: null, splits: [], splitAt: 0 });
 
-// fix.sec pauzasız keçən saniyədir.
-export function addFix(t, fix, kind) {
-  if (!(fix.acc <= 30)) return 'weak';
-  const here = [fix.lat, fix.lon];
-  if (t.last) {
-    const d = haversine(t.last.p, here), dt = fix.sec - t.last.sec;
-    if (d < Math.max(4, fix.acc / 2)) return 'still';          // yerində duranda GPS titrəməsi məsafə yazmasın
-    if (dt <= 0 || d / dt > KINDS[kind].maxSpeed) return 'jump';
-    const before = t.dist;
+// GPS yeri yavaş-yavaş sürüşdürür. Ona görə məsafə son sayılan nöqtədən kifayət qədər uzaqlaşanda yazılır:
+// siqnal zəiflədikcə addım böyüyür (8–25 m), duranda isə gözləyir. Gözləyən yol itmir, növbəti addıma düşür.
+const WINDOW = 10, STILL = 0.5;
+const stepOf = acc => Math.max(8, Math.min(25, acc * 1.5));
+
+function commit(t, p, sec, d, alt) {
+  if (d > 0) {
+    const before = t.dist, dt = sec - t.last.sec;
     t.dist += d;
     while (t.dist >= (t.splits.length + 1) * 1000) {
       const at = t.last.sec + dt * ((t.splits.length + 1) * 1000 - before) / d;
@@ -29,17 +28,39 @@ export function addFix(t, fix, kind) {
       t.splitAt = at;
     }
   }
-  if (fix.alt !== null && fix.altAcc !== null && fix.altAcc <= 20) {
-    t.alt = t.alt === null ? fix.alt : t.alt + 0.3 * (fix.alt - t.alt);
+  if (alt !== null) {
+    t.alt = t.alt === null ? alt : t.alt + (1 - 0.7 ** (d / 10)) * (alt - t.alt);
     t.altRef ??= t.alt;
     const diff = t.alt - t.altRef;                              // 3 m-dən kiçik dəyişmə səs-küy sayılır
     if (Math.abs(diff) >= 3) { if (diff > 0) t.up += diff; else t.down -= diff; t.altRef = t.alt; }
   }
-  t.last = { p: here, sec: fix.sec };
-  t.pts.push([+fix.lat.toFixed(5), +fix.lon.toFixed(5), Math.round(t.dist), t.alt === null ? null : +t.alt.toFixed(1)]);
+  t.last = { p, sec }; t.near = null;
+  t.pts.push([+p[0].toFixed(5), +p[1].toFixed(5), Math.round(t.dist), t.alt === null ? null : +t.alt.toFixed(1)]);
+}
+
+// fix.sec pauzasız keçən saniyə, fix.speed cihazın ölçdüyü sürətdir (m/s, olmaya bilər).
+export function addFix(t, fix, kind) {
+  if (!(fix.acc <= 30)) return 'weak';
+  const p = [fix.lat, fix.lon], { sec } = fix, alt = fix.alt !== null && fix.altAcc !== null && fix.altAcc <= 20 ? fix.alt : null;
+  t.win ??= [];
+  t.win.push({ p, sec });
+  while (t.win.length > 1 && sec - t.win[1].sec >= WINDOW) t.win.shift();
+  if (!t.last) { commit(t, p, sec, 0, alt); return 'ok'; }
+  const d = haversine(t.last.p, p), dt = sec - t.last.sec, need = stepOf(fix.acc);
+  if (d >= 4 && (dt <= 0 || d / dt > KINDS[kind].maxSpeed)) return 'jump';
+  const from = t.win[0], gap = sec - from.sec;
+  const slow = fix.speed >= 0 && fix.speed !== null ? fix.speed < 0.3 : gap >= WINDOW * 0.8 && haversine(from.p, p) / gap < STILL;
+  t.near = !slow && d >= need / 2 ? { p, sec, d, alt } : null;
+  if (d < need || (slow && d < need * 2)) return 'still';
+  commit(t, p, sec, d, alt);
   return 'ok';
 }
-export function breakTrack(t) { t.last = null; if (t.pts.length && t.pts.at(-1)) t.pts.push(null); }
+// Pauza və bitiş: gözləyən son addım da yazılır, sonra xətt kəsilir.
+export function breakTrack(t) {
+  if (t.last && t.near) commit(t, t.near.p, t.near.sec, t.near.d, t.near.alt);
+  t.last = t.near = null; t.win = [];
+  if (t.pts.length && t.pts.at(-1)) t.pts.push(null);
+}
 
 export function gradeOf(t) {
   const now = t.pts.at(-1);

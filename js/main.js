@@ -9,6 +9,7 @@ import * as J from './start.js';
 import * as T from './steps.js';
 import * as DB from './photodb.js';
 import { KINDS } from './geo.js';
+import * as U from './update.js';
 import { pickWord } from './words.js';
 import { scene, mascot } from './art.js';
 import { saveCard } from './card.js';
@@ -247,6 +248,7 @@ function profileView() {
     ${recovering() ? '<button class="btn ghost" data-act="unrecover">Yüngül həftəni dayandır</button>' : ''}
     <h2>Ehtiyat nüsxəsi</h2><p class="muted">Tətbiqi silsən, qeydlər də silinir. Ayda bir nüsxəni Fayllara saxla. Faylda şəkillərin və marşrutların şifrəsiz olur, başqasına göndərmə.</p>
     <button class="btn" data-act="export">Nüsxəni saxla</button> <label class="btn ghost file">Bərpa et<input type="file" accept=".json,application/json" id="import"></label>
+    <h2>Versiya</h2><p class="muted">Versiya <b id="version">–</b>. Yenisi çıxanda tətbiq özü yenilənir, qeydlərin qalır.</p><button class="btn ghost" data-act="update">Yenilənməni yoxla</button>
     <h2>Sıfırlama</h2><button class="btn ghost danger" data-act="reset">Bütün məlumatı sil</button>`;
 }
 
@@ -260,6 +262,7 @@ nav.render = () => {
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   renderedDay = today();
   view.innerHTML = VIEWS[nav.tab]();
+  if (nav.tab === 'profile') U.paintVersion();
   view.className = `v-${nav.tab}`;
   document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === (nav.tab === 'photos' ? 'progress' : nav.tab)));
   $('#tabs').hidden = FULL.includes(nav.tab);
@@ -288,7 +291,7 @@ function swapDays(a, b) {
 const addFood = f => { (st().food[today()] ||= []).push(f); save(); nav.render(); };
 
 const ACT = {
-  ...W.ACT, ...C.ACT, ...F.ACT, ...L.ACT, ...J.ACT, ...T.ACT,
+  ...W.ACT, ...C.ACT, ...F.ACT, ...L.ACT, ...J.ACT, ...T.ACT, ...U.ACT,
   tab: b => { J.closeGreet(); nav.go(b.dataset.tab); },
   start: b => { J.closeGreet(); W.ACT.start(b); },
   prep: b => { J.closeGreet(); C.ACT.prep(b); },
@@ -385,4 +388,4 @@ hideToast();
 nav.render();
 J.greet();
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+U.startUpdates();
