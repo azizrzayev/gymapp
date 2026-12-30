@@ -1,0 +1,215 @@
+// Hərəkət kitabxanası. Hər "slot" bir hərəkət növüdür, içindəki variantlar bir-birini əvəz edir.
+// İlk 14 slot PDF proqramındandır (birinci variant PDF-dəki hərəkətdir), extra slotlar məşqə əlavə etmək üçündür.
+const EQ = { b: 'Ştanq', d: 'Qantel', c: 'Blok', m: 'Trenajor', s: 'Smit', w: 'Bədən çəkisi', k: 'Kettlebell' };
+const INC = { b: 2.5, d: 2, c: 2.5, m: 2.5, s: 2.5, w: 2.5, k: 4 };
+const UNIT = { b: 'qrif daxil', d: 'bir qantel', k: 'bir kettlebell', w: 'yalnız əlavə çəki, yoxdursa 0' };
+const one = 'bir ədəd';
+// [id, ad, ingiliscə, alət, qısa texnika, əlavə sahələr]. hard: texnika məşqçi ilə öyrənilməlidir. pose: sxem.
+const V = rows => rows.map(([id, name, en, eq, tip, x = {}]) => ({ id, name, en, equip: EQ[eq], inc: INC[eq], tip, ...(UNIT[eq] ? { unit: UNIT[eq] } : {}), ...(eq === 'w' ? { bw: true } : {}), ...x }));
+
+export const GROUPS = { quads: 'Ön bud', hams: 'Arxa bud', glutes: 'Sağrı', calves: 'Baldır', chest: 'Sinə', back: 'Kürək', shoulder: 'Çiyin', biceps: 'Biseps', triceps: 'Triseps', forearm: 'Said', core: 'Qarın', lower: 'Bel' };
+
+export const EXERCISES = {
+  squat: { group: 'quads', title: 'Squat', muscle: 'Bud, sağrı', lo: 8, hi: 10, sets: 3, rest: 150, restText: '2–3 dəq', cue: 'squat', coach: true, variants: V([
+    ['goblet', 'Qantelli squat', 'goblet squat', 'd', 'Qanteli sinənə yaxın tut, dirsəklər dizlərin arasına enir.', { inc: 2.5, unit: one }],
+    ['barbell-squat', 'Ştanqla squat', 'barbell squat', 'b', 'Ştanq trapesiyanın üstündə dayanır, qarnını sıxıb en.', { hard: true }],
+    ['front-squat', 'Ön squat', 'front squat', 'b', 'Dirsəkləri yuxarıda saxla, gövdə dik qalır.', { hard: true }],
+    ['smith-squat', 'Smitdə squat', 'Smith machine squat', 's', 'Ayaqları bir az irəli qoy, dizlər rahat bükülsün.'],
+    ['db-squat', 'İki qantellə squat', 'dumbbell squat', 'd', 'Qantellər yanlarda, gövdə dik.'],
+    ['box-squat', 'Qutuya squat', 'box squat', 'b', 'Qutuya nəzarətlə toxun, üstündə boşalma.', { hard: true }],
+    ['kb-goblet', 'Kettlebell ilə squat', 'kettlebell goblet squat', 'k', 'Kettlebelli qulplarından sinə önündə tut.'],
+    ['bw-squat', 'Çəkisiz squat', 'bodyweight squat', 'w', 'Əllər öndə, tam rahat dərinliyə en.', { lo: 12, hi: 20 }],
+    ['pause-squat', 'Dayanmalı squat', 'pause squat', 'w', '3 saniyəyə en, aşağıda 2 saniyə dayan, sonra qalx.', { lo: 10, hi: 15 }],
+    ['jump-squat', 'Sıçrayışlı squat', 'jump squat', 'w', 'Yumşaq en, dizlər bükülü qarşılasın. Diz ağrısı varsa, etmə.', { lo: 6, hi: 12 }]]) },
+  bench: { group: 'chest', title: 'Düz sıxma', muscle: 'Sinə, triseps', lo: 8, hi: 10, sets: 3, rest: 150, restText: '2–3 dəq', cue: 'press', coach: true, variants: V([
+    ['bench-barbell', 'Uzanaraq ştanq sıxma', 'bench press', 'b', 'Ştanqı sinənin ortasına endir. Ağır setdə yanında kimsə olsun.'],
+    ['bench-dumbbell', 'Uzanaraq qantel sıxma', 'dumbbell bench press', 'd', 'Qantelləri sinə səviyyəsinə qədər endir, yuxarıda yaxınlaşdır.'],
+    ['chest-press', 'Sinə sıxma trenajoru', 'machine chest press', 'm', 'Qulplar sinənin ortası səviyyəsində olsun.'],
+    ['smith-bench', 'Smitdə uzanaraq sıxma', 'Smith bench press', 's', 'Təhlükəsizlik dayaqlarını sinədən bir az aşağı qur.'],
+    ['floor-press', 'Yerdə qantel sıxma', 'dumbbell floor press', 'd', 'Dirsək yerə yumşaq toxunur, sonra sıx.'],
+    ['cable-press', 'Blokda sinə sıxma', 'cable chest press', 'c', 'Bir ayağı irəli qoy, gövdəni tərpətmə.', { unit: 'bir tərəf' }],
+    ['decline-press', 'Aşağı maili sıxma', 'decline press', 'b', 'Ştanqı sinənin aşağı hissəsinə endir.', { hard: true }],
+    ['pushup', 'Yerdə sıxılma', 'push-up', 'w', 'Bədən düz xətt olsun, sinə yerə yaxınlaşır.', { lo: 8, hi: 15 }],
+    ['knee-pushup', 'Diz üstə sıxılma', 'knee push-up', 'w', 'Dizdən çiyinə düz xətt saxla.', { lo: 8, hi: 15 }],
+    ['chest-dip', 'Paralel barda sıxılma', 'chest dip', 'w', 'Gövdəni bir az irəli əy, çiyin ağrıyırsa dayan.', { hard: true, lo: 5, hi: 10 }],
+    ['incline-pushup', 'Əllər hündürdə sıxılma', 'incline push-up', 'w', 'Əllər divara söykənmiş stulda və ya mətbəx masasının kənarında. Hündür olduqca asandır.', { lo: 8, hi: 15 }],
+    ['wide-pushup', 'Geniş sıxılma', 'wide push-up', 'w', 'Əllər çiyindən bir az geniş, bədən düz xətt.', { lo: 8, hi: 15 }]]) },
+  row: { group: 'back', title: 'Üfüqi dartma', muscle: 'Kürək, biseps', lo: 10, hi: 12, sets: 3, rest: 120, restText: '2 dəq', cue: 'pull', variants: V([
+    ['row', 'Oturaraq blok dartma', 'seated cable row', 'c', 'Qulpu qarnına çək, kürəkləri arxada yığ.'],
+    ['db-row', 'Tək əllə qantel dartma', 'one-arm dumbbell row', 'd', 'Dizi və əli skamyaya söykə, dirsəyi çanağa tərəf çək.'],
+    ['barbell-row', 'Əyilərək ştanq dartma', 'barbell row', 'b', 'Gövdə əyik və sabit, ştanqı qarnına çək.', { hard: true }],
+    ['chest-supported-row', 'Sinə söykəkli qantel dartma', 'chest-supported row', 'd', 'Sinəni maili skamyadan ayırma, bel yüklənmir.'],
+    ['machine-row', 'Dartma trenajoru', 'machine row', 'm', 'Sinəni söykəyə bas, dirsəkləri arxaya apar.'],
+    ['tbar-row', 'T-qrif dartma', 'T-bar row', 'b', 'Bel düz, qrifi sinənin aşağısına çək.', { hard: true, unit: 'yalnız disklər' }],
+    ['one-cable-row', 'Tək əllə blok dartma', 'single-arm cable row', 'c', 'Çiyni irəli burax, sonra dirsəyi arxaya çək.', { unit: 'bir tərəf' }],
+    ['inverted-row', 'Bar altında dartınma', 'inverted row', 'w', 'Bədən düz, sinəni bara çək. Ayaqları irəli qoysan çətinləşir.', { lo: 6, hi: 12 }],
+    ['towel-row', 'Dəsmalla oturaraq dartma', 'self-resisted towel row', 'w', 'Dəsmalı ayağının altından keçir. Qarnına çəkərkən ayaqla müqavimət göstər.', { lo: 10, hi: 15 }]]) },
+  rdl: { group: 'hams', title: 'Çanaqdan əyilmə', muscle: 'Bud arxası, sağrı', lo: 8, hi: 10, sets: 3, rest: 150, restText: '2–3 dəq', cue: 'rdl', coach: true, variants: V([
+    ['rdl', 'Rumın dartması qantellə', 'Romanian deadlift', 'd', 'Qantellər ayağa yaxın sürüşür, bud arxası gərilənə qədər en.', { inc: 2.5 }],
+    ['barbell-rdl', 'Rumın dartması ştanqla', 'barbell Romanian deadlift', 'b', 'Ştanq budlara yaxın qalır, bel düz.', { hard: true }],
+    ['smith-rdl', 'Smitdə rumın dartması', 'Smith Romanian deadlift', 's', 'Çanağı arxaya itələ, diz yüngül bükülü.'],
+    ['single-rdl', 'Tək ayaq rumın dartması', 'single-leg RDL', 'd', 'Çanaq yana dönmür, lazım olsa divardan tut.'],
+    ['cable-pullthrough', 'Blokda çanaq dartması', 'cable pull-through', 'c', 'İpi ayaqların arasından keçir, çanaqla qalx.'],
+    ['good-morning', 'Ştanqla əyilmə', 'good morning', 'b', 'Yüngül çəki, bel tam düz.', { hard: true }],
+    ['bw-single-rdl', 'Çəkisiz tək ayaq əyilmə', 'bodyweight single-leg RDL', 'w', 'Çanağı arxaya itələ, ayaq geri uzanır. Divardan tuta bilərsən.', { lo: 8, hi: 15 }]]) },
+  lateral: { group: 'shoulder', title: 'Yan çiyin', muscle: 'Çiyin', lo: 12, hi: 15, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['lateral', 'Qantelləri yana qaldırma', 'lateral raise', 'd', 'Dirsək yüngül bükülü, çiyin səviyyəsinə qədər qaldır.', { inc: 1 }],
+    ['cable-lateral', 'Blokda yana qaldırma', 'cable lateral raise', 'c', 'Blok aşağıda, əli bədənin qarşısından yana apar.', { inc: 1.25, unit: 'bir tərəf' }],
+    ['machine-lateral', 'Yan çiyin trenajoru', 'machine lateral raise', 'm', 'Yastığı dirsəklə itələ, çiyni qulağa qaldırma.'],
+    ['seated-lateral', 'Oturaraq yana qaldırma', 'seated lateral raise', 'd', 'Oturanda gövdə yellənmir, çəki yüngül olsun.', { inc: 1 }],
+    ['upright-row', 'Blokda çənəyə dartma', 'cable upright row', 'c', 'Geniş tut, dirsək çiyindən yuxarı qalxmasın.'],
+    ['shoulder-tap', 'Plankda çiyinə toxunma', 'plank shoulder tap', 'w', 'Ayaqlar geniş, bir əllə əks çiyninə toxun, çanaq yellənmir. İki əli bir say.', { lo: 8, hi: 15 }]]) },
+  pushdown: { group: 'triceps', title: 'Triseps', muscle: 'Triseps', lo: 10, hi: 12, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['pushdown', 'Blokda triseps', 'pushdown', 'c', 'Dirsək gövdəyə yapışıq qalır, aşağıda tam aç.'],
+    ['rope-pushdown', 'İplə triseps', 'rope pushdown', 'c', 'Aşağıda ipin uclarını yana ayır.'],
+    ['overhead-ext', 'Baş üstündə qantel açma', 'overhead triceps extension', 'd', 'Dirsəklər irəli baxır, qantel başın arxasına enir.', { unit: one }],
+    ['cable-overhead', 'Blokda baş üstü açma', 'overhead cable extension', 'c', 'Arxanı bloka dön, qolu tam aç.'],
+    ['skullcrusher', 'Uzanaraq alına endirmə', 'skull crusher', 'b', 'EZ qrif rahatdır, qrifi alnın arxasına endir.', { hard: true }],
+    ['close-bench', 'Dar tutuşla sıxma', 'close-grip bench press', 'b', 'Əllər çiyin enində, dirsəklər gövdəyə yaxın.'],
+    ['kickback', 'Qantellə arxaya açma', 'triceps kickback', 'd', 'Yuxarı qol yerə paralel və sabit.', { inc: 1 }],
+    ['dip-machine', 'Triseps sıxma trenajoru', 'machine dip', 'm', 'Çiyinlər aşağıda, dirsəklər arxaya.'],
+    ['diamond-pushup', 'Dar sıxılma', 'close-grip push-up', 'w', 'Əllər sinənin altında yaxın, dirsək gövdəyə yaxın.', { lo: 6, hi: 12 }],
+    ['bar-dip', 'Paralel qollarda triseps', 'parallel bar dip', 'w', 'Gövdə dik, dirsəklər arxaya. Çiyin dirsəkdən aşağı düşməsin.', { lo: 4, hi: 10 }],
+    ['chair-dip', 'Stulda triseps', 'chair dip', 'w', 'Stulu divara söykə. Çanaq stula yaxın, çiyin ağrıyırsa, dar sıxılmaya keç.', { lo: 8, hi: 15 }]]) },
+  plank: { group: 'core', title: 'Statik qarın', muscle: 'Qarın', lo: 30, hi: 45, sets: 3, rest: 60, restText: '1 dəq', cue: 'plank', timed: true, variants: V([
+    ['plank', 'Plank', 'plank', 'w', 'Qarnını və sağrını sıx, bel çökməsin.'],
+    ['side-plank', 'Yan plank', 'side plank', 'w', 'Dirsək çiynin altında. Bir set hər iki tərəfdir, vaxtı bir tərəf üçün yaz.'],
+    ['hollow-hold', 'Kürək üstə saxlama', 'hollow hold', 'w', 'Bel yerə yapışır, ayaqları nə qədər endirsən, o qədər çətindir.'],
+    ['bear-hold', 'Dizləri yerdən ayırıb saxlama', 'bear hold', 'w', 'Dizlər yerdən 3–5 sm yuxarı, bel düz.'],
+    ['high-plank', 'Düz qolla plank', 'high plank', 'w', 'Əllər çiynin altında, bədən düz xətt.']]) },
+  legpress: { group: 'quads', title: 'Ayaq presi', muscle: 'Bud, sağrı', lo: 10, hi: 12, sets: 3, rest: 150, restText: '2–3 dəq', cue: 'squat', variants: V([
+    ['legpress', 'Ayaq presi', 'leg press', 'm', 'Çanaq oturacaqdan qalxmasın, dizləri tam kilidləmə.', { inc: 5 }],
+    ['hack-squat', 'Hak squat trenajoru', 'hack squat', 'm', 'Kürək söykəyə yapışıq, nəzarətlə en.', { inc: 5 }],
+    ['pendulum', 'Sarkaç squat trenajoru', 'pendulum squat', 'm', 'Yüngül başla, dərinlik tədricən artsın.', { inc: 5 }],
+    ['belt-squat', 'Kəmərli squat', 'belt squat', 'm', 'Yük çanaqdadır, bel az yüklənir.', { inc: 5 }],
+    ['one-legpress', 'Tək ayaq presi', 'single-leg press', 'm', 'Diz içəri qaçmasın.', { unit: 'bir ayaq' }],
+    ['chair-bulgarian', 'Stulda Bolqar squatı', 'bodyweight Bulgarian split squat', 'w', 'Arxa ayaq divara söykənmiş stulda, yük öndəki ayaqda. Təkrarı bir ayaq üçün yaz.', { lo: 8, hi: 15 }],
+    ['bw-lunge', 'Çəkisiz arxaya addım', 'bodyweight reverse lunge', 'w', 'Arxa diz yerə yaxınlaşır, öndəki dabanla qalx. Təkrarı bir ayaq üçün yaz.', { lo: 10, hi: 20 }]]) },
+  pulldown: { group: 'back', title: 'Şaquli dartma', muscle: 'Kürək, biseps', lo: 8, hi: 10, sets: 3, rest: 120, restText: '2 dəq', cue: 'pull', variants: V([
+    ['pulldown', 'Yuxarı blok dartma', 'lat pulldown', 'c', 'Qrifi sinənin yuxarısına çək, arxaya yatma.'],
+    ['neutral-pulldown', 'Paralel tutuşla blok dartma', 'neutral-grip pulldown', 'c', 'Ovuclar bir-birinə baxır, dirsəklər aşağı.'],
+    ['underhand-pulldown', 'Tərs tutuşla blok dartma', 'underhand pulldown', 'c', 'Ovuclar üzünə baxır, biseps daha çox işləyir.'],
+    ['one-pulldown', 'Tək əllə yuxarı blok dartma', 'single-arm pulldown', 'c', 'Dirsəyi çanağa tərəf çək.', { unit: 'bir tərəf' }],
+    ['machine-pulldown', 'Şaquli dartma trenajoru', 'machine pulldown', 'm', 'Budları yastıqla sabitlə.'],
+    ['pullup', 'Turnikdə dartınma', 'pull-up', 'w', 'Yellənmə, çənə barı keçir, tam asılmaya qədər en.', { lo: 4, hi: 10 }],
+    ['chinup', 'Tərs tutuşla dartınma', 'chin-up', 'w', 'Ovuclar üzünə baxır, dirsəkləri aşağı çək.', { lo: 4, hi: 10 }],
+    ['band-pullup', 'Rezin dəstəyi ilə dartınma', 'band-assisted pull-up', 'w', 'Dartınmaya hazırlıq. Rahatlaşanda daha nazik rezin götür.', { lo: 6, hi: 12 }],
+    ['prone-pulldown', 'Üzüüstə dirsək çəkmə', 'prone lat pulldown', 'w', 'Sinəni yerdən bir az ayır, dirsəkləri qabırğalara çək və 2 saniyə sıx.', { lo: 12, hi: 20 }]]) },
+  shoulder: { group: 'shoulder', title: 'Yuxarı sıxma', muscle: 'Çiyin, triseps', lo: 8, hi: 10, sets: 3, rest: 120, restText: '2 dəq', cue: 'press', variants: V([
+    ['shoulder', 'Oturaraq qantel sıxma', 'shoulder press', 'd', 'Qantelləri qulaq səviyyəsindən yuxarı sıx, beli əymə.'],
+    ['ohp', 'Ayaq üstə ştanq sıxma', 'overhead press', 'b', 'Qarnını və sağrını sıx, ştanq üzünə yaxın qalxır.', { hard: true }],
+    ['machine-shoulder', 'Çiyin sıxma trenajoru', 'machine shoulder press', 'm', 'Kürəyi söykəyə bas, qulplar çiyin səviyyəsində.'],
+    ['arnold', 'Arnold sıxması', 'Arnold press', 'd', 'Aşağıda ovuclar sənə, yuxarıda irəli baxır.'],
+    ['smith-shoulder', 'Smitdə çiyin sıxma', 'Smith shoulder press', 's', 'Qrif üzün qabağından enir.'],
+    ['landmine', 'Qrifin ucunu sıxma', 'landmine press', 'b', 'Qrifin bir ucu yerdə sabit. Çiyin üçün yumşaq variantdır.', { unit: 'yalnız disklər' }],
+    ['pike-pushup', 'Çanaq yuxarıda sıxılma', 'pike push-up', 'w', 'Çanağı qaldır, baş əllərin arasına enir.', { lo: 5, hi: 12 }]]) },
+  legcurl: { group: 'hams', title: 'Diz bükmə', muscle: 'Bud arxası', lo: 10, hi: 12, sets: 3, rest: 105, restText: '1,5–2 dəq', cue: 'tempo', variants: V([
+    ['legcurl', 'Ayaq bükmə trenajoru', 'leg curl', 'm', 'Çanaq skamyadan qalxmasın.'],
+    ['seated-legcurl', 'Oturaraq ayaq bükmə', 'seated leg curl', 'm', 'Buddakı yastığı möhkəm bağla, axıra qədər bük.'],
+    ['standing-legcurl', 'Ayaq üstə tək ayaq bükmə', 'standing leg curl', 'm', 'Diz yerində qalır, yalnız baldır hərəkət edir.', { unit: 'bir ayaq' }],
+    ['ball-curl', 'Topla ayaq bükmə', 'stability ball curl', 'w', 'Çanağı yuxarıda saxla, topu özünə çək.', { lo: 8, hi: 15 }],
+    ['nordic', 'Nordik bükmə', 'Nordic curl', 'w', 'Ayaqlar sabitlənir, gövdə yavaş enir. Çox ağrıda bilər, az təkrarla başla.', { hard: true, lo: 3, hi: 8 }],
+    ['sliding-curl', 'Dəsmalla sürüşdürmə', 'sliding leg curl', 'w', 'Hamar döşəmədə daban altına dəsmal qoy. Çanağı yuxarıda saxla, dabanı özünə çək.', { lo: 6, hi: 12 }]]) },
+  incline: { group: 'chest', title: 'Maili sıxma', muscle: 'Yuxarı sinə', lo: 10, hi: 12, sets: 3, rest: 120, restText: '2 dəq', cue: 'press', variants: V([
+    ['incline', 'Maili skamyada qantel sıxma', 'incline press', 'd', 'Skamya təxminən 30°, qantellər yuxarı sinəyə enir.'],
+    ['incline-barbell', 'Maili skamyada ştanq sıxma', 'incline barbell press', 'b', 'Ştanqı körpücük sümüyünün altına endir.', { hard: true }],
+    ['incline-machine', 'Maili sıxma trenajoru', 'incline machine press', 'm', 'Qulplar yuxarı sinə səviyyəsində.'],
+    ['incline-smith', 'Smitdə maili sıxma', 'incline Smith press', 's', 'Dayaqları qur, skamya təxminən 30°.'],
+    ['low-cable-press', 'Aşağı blokdan sıxma', 'low-to-high cable press', 'c', 'Aşağıdan yuxarı və içəri sıx.', { unit: 'bir tərəf' }],
+    ['decline-pushup', 'Ayaq hündürdə sıxılma', 'feet-elevated push-up', 'w', 'Ayaqları skamyaya qoy, bədən düz.', { lo: 6, hi: 15 }]]) },
+  curl: { group: 'biceps', title: 'Biseps', muscle: 'Biseps', lo: 10, hi: 12, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['curl', 'Qantellə biseps', 'curl', 'd', 'Dirsək yerində qalır, gövdəni yelləmə.', { inc: 1 }],
+    ['hammer', 'Çəkic tutuşu ilə biseps', 'hammer curl', 'd', 'Ovuclar bir-birinə baxır, said də işləyir.', { inc: 1 }],
+    ['barbell-curl', 'Ştanqla biseps', 'barbell curl', 'b', 'Sağrını sıx, ştanqı çanaqla atma.'],
+    ['ez-curl', 'EZ qriflə biseps', 'EZ-bar curl', 'b', 'Bilək üçün düz qrifdən rahatdır.'],
+    ['cable-curl', 'Blokda biseps', 'cable curl', 'c', 'Bütün yol boyu gərginlik saxla.'],
+    ['rope-hammer', 'İplə çəkic biseps', 'rope hammer curl', 'c', 'İpin uclarını yuxarıda bir az ayır.'],
+    ['incline-curl', 'Maili skamyada biseps', 'incline dumbbell curl', 'd', 'Qollar aşağı sallanır, çəki yüngül olsun.', { inc: 1 }],
+    ['preacher', 'Skott skamyasında biseps', 'preacher curl', 'b', 'Aşağıda qolu sərt açma.'],
+    ['machine-curl', 'Biseps trenajoru', 'machine curl', 'm', 'Dirsəyi trenajorun oxu ilə uyğunlaşdır.'],
+    ['concentration', 'Oturaraq tək əllə biseps', 'concentration curl', 'd', 'Dirsəyi budun iç tərəfinə söykə.', { inc: 1 }],
+    ['towel-curl', 'Dəsmalla biseps', 'self-resisted towel curl', 'w', 'Dəsmalı budun altından keçir, ayağın ağırlığını qolla qaldır. 3 saniyəyə endir.', { lo: 8, hi: 15 }],
+    ['neg-chinup', 'Yavaş enişli dartınma', 'negative chin-up', 'w', 'Stulla yuxarı qalx, ovuclar üzünə baxsın, 4–5 saniyəyə en.', { lo: 3, hi: 6 }]]) },
+  crunch: { group: 'core', title: 'Dinamik qarın', muscle: 'Qarın', lo: 10, hi: 12, sets: 3, rest: 60, restText: '1 dəq', cue: 'tempo', variants: V([
+    ['crunch', 'Blokda qarın bükmə', 'cable crunch', 'c', 'Çanaq sabit, qabırğaları çanağa yaxınlaşdır.'],
+    ['machine-crunch', 'Qarın trenajoru', 'machine crunch', 'm', 'Qolla yox, qarınla bük.'],
+    ['floor-crunch', 'Yerdə qarın bükmə', 'crunch', 'w', 'Boynu dartma, kürəyin yuxarısı qalxır.', { lo: 12, hi: 25 }],
+    ['reverse-crunch', 'Tərs qarın bükmə', 'reverse crunch', 'w', 'Dizləri sinəyə çək, çanaq yerdən qalxsın.', { lo: 8, hi: 20 }],
+    ['knee-raise', 'Asılaraq diz qaldırma', 'hanging knee raise', 'w', 'Yellənmə, yuxarıda çanağı bük.', { lo: 6, hi: 15 }],
+    ['leg-raise', 'Asılaraq ayaq qaldırma', 'hanging leg raise', 'w', 'Əvvəl diz qaldırmanı 15 təkrar et.', { hard: true, lo: 5, hi: 12 }],
+    ['ab-wheel', 'Qarın çarxı', 'ab wheel rollout', 'w', 'Diz üstə başla, bel çökmədən nə qədər gedirsə.', { lo: 5, hi: 12 }],
+    ['dead-bug', 'Kürək üstə qol-ayaq uzatma', 'dead bug', 'w', 'Bel yerə yapışıq, əks qol və ayağı uzat.', { lo: 8, hi: 16 }],
+    ['mountain-climber', 'Alpinist', 'mountain climber', 'w', 'Dizləri növbə ilə sinəyə çək, çanaq qalxmasın. İki ayağı bir say.', { lo: 10, hi: 20 }]]) },
+
+  lunge: { extra: true, group: 'quads', title: 'Tək ayaq', muscle: 'Bud, sağrı', lo: 8, hi: 12, sets: 3, rest: 120, restText: '2 dəq', cue: 'squat', variants: V([
+    ['split-squat', 'Yerində addım squatı', 'split squat', 'd', 'Arxa diz yerə yaxınlaşır, öndəki daban yerdə.'],
+    ['reverse-lunge', 'Arxaya addım', 'reverse lunge', 'd', 'Dizə irəli addımdan yumşaqdır.'],
+    ['walking-lunge', 'Yeriyərək addımlama', 'walking lunge', 'd', 'Addım uzun, gövdə dik. Təkrarı bir ayaq üçün yaz.'],
+    ['bulgarian', 'Bolqar squatı', 'Bulgarian split squat', 'd', 'Arxa ayaq skamyada, yük öndəki ayaqda.'],
+    ['stepup', 'Skamyaya qalxma', 'step-up', 'd', 'Yuxarıdakı ayaqla qalx, aşağıdakı ilə təkan vermə.']]) },
+  legext: { extra: true, group: 'quads', title: 'Diz açma', muscle: 'Ön bud', lo: 10, hi: 15, sets: 3, rest: 90, restText: '1,5 dəq', cue: 'tempo', variants: V([
+    ['legext', 'Ayaq açma trenajoru', 'leg extension', 'm', 'Yuxarıda bir saniyə sıx, yavaş endir.'],
+    ['one-legext', 'Tək ayaq açma', 'single-leg extension', 'm', 'Zəif ayaqdan başla, digərini eyni təkrarla et.', { unit: 'bir ayaq' }],
+    ['spanish-squat', 'Kəmərlə arxaya squat', 'Spanish squat', 'w', 'Dizin arxasında möhkəm rezin, gövdə dik.', { lo: 10, hi: 20 }]]) },
+  hipthrust: { extra: true, group: 'glutes', title: 'Çanaq qaldırma', muscle: 'Sağrı', lo: 8, hi: 12, sets: 3, rest: 120, restText: '2 dəq', cue: 'tempo', variants: V([
+    ['hipthrust', 'Ştanqla çanaq qaldırma', 'hip thrust', 'b', 'Kürək skamyada, çənə aşağı. Yuxarıda sağrını sıx.', { inc: 5 }],
+    ['machine-hipthrust', 'Çanaq qaldırma trenajoru', 'machine hip thrust', 'm', 'Kəməri çanağın üstündə bağla.', { inc: 5 }],
+    ['glute-bridge', 'Yerdə çanaq qaldırma', 'glute bridge', 'w', 'Dabanla itələ, bellə yox.', { lo: 12, hi: 25 }],
+    ['one-bridge', 'Tək ayaqla çanaq qaldırma', 'single-leg glute bridge', 'w', 'Çanaq yana əyilməsin.', { lo: 8, hi: 15 }],
+    ['cable-kickback', 'Blokda ayağı arxaya aparma', 'cable kickback', 'c', 'Beli əymədən yalnız çanaqdan hərəkət et.', { unit: 'bir tərəf' }],
+    ['kb-swing', 'Kettlebell yelləmə', 'kettlebell swing', 'k', 'Çanaqla at, qolla qaldırma.', { hard: true }]]) },
+  hipside: { extra: true, group: 'glutes', title: 'Yan sağrı və iç bud', muscle: 'Yan sağrı, iç bud', lo: 12, hi: 15, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['abduction', 'Ayaqları yana açma trenajoru', 'hip abduction', 'm', 'Yastıqları nəzarətlə aç və qaytar.'],
+    ['adduction', 'Ayaqları yığma trenajoru', 'hip adduction', 'm', 'İç bud üçündür. Rahat enlikdən başla.'],
+    ['cable-abduction', 'Blokda ayağı yana aparma', 'cable hip abduction', 'c', 'Gövdəni əymə, dayaqdan tut.', { unit: 'bir tərəf' }],
+    ['clamshell', 'Yan uzanıb diz açma', 'clamshell', 'w', 'Dabanlar bitişik, çanaq arxaya fırlanmasın.', { lo: 12, hi: 25 }]]) },
+  calf: { extra: true, group: 'calves', title: 'Baldır', muscle: 'Baldır', lo: 10, hi: 15, sets: 3, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['standing-calf', 'Ayaq üstə baldır trenajoru', 'standing calf raise', 'm', 'Aşağıda dartılmanı hiss et, yuxarıda bir saniyə dayan.', { inc: 5 }],
+    ['seated-calf', 'Oturaraq baldır qaldırma', 'seated calf raise', 'm', 'Diz bükülü, daban tam enir.'],
+    ['legpress-calf', 'Ayaq presində baldır', 'leg press calf raise', 'm', 'Yalnız ayaq pəncəsi platformada, təhlükəsizlik dayağı bağlı.', { inc: 5 }],
+    ['db-calf', 'Qantellə tək ayaq baldır', 'single-leg calf raise', 'd', 'Pillədə dur, boş əllə dayaqdan tut.', { unit: one }],
+    ['bw-calf', 'Pillədə baldır qaldırma', 'bodyweight calf raise', 'w', 'Tam aşağı en, tam yuxarı qalx.', { lo: 12, hi: 25 }]]) },
+  fly: { extra: true, group: 'chest', title: 'Sinə açma', muscle: 'Sinə', lo: 10, hi: 15, sets: 3, rest: 90, restText: '1,5 dəq', cue: 'tempo', variants: V([
+    ['pec-deck', 'Kəpənək trenajoru', 'pec deck', 'm', 'Dirsək yüngül bükülü, sinə ilə bağla.'],
+    ['cable-fly', 'Blokda sinə bağlama', 'cable fly', 'c', 'Qucaqlama hərəkəti kimi, çiyinlər aşağıda.', { unit: 'bir tərəf' }],
+    ['low-cable-fly', 'Aşağı blokdan sinə bağlama', 'low-to-high cable fly', 'c', 'Əllər aşağıdan üz səviyyəsinə qalxır, yuxarı sinə işləyir.', { unit: 'bir tərəf' }],
+    ['db-fly', 'Qantellə sinə açma', 'dumbbell fly', 'd', 'Yüngül çəki, çiyin səviyyəsindən aşağı enmə.', { inc: 1 }],
+    ['incline-fly', 'Maili skamyada açma', 'incline fly', 'd', 'Skamya təxminən 30°, dirsək bucağı dəyişmir.', { inc: 1 }]]) },
+  pullover: { extra: true, group: 'back', title: 'Düz qolla dartma', muscle: 'Kürək yanları', lo: 10, hi: 15, sets: 3, rest: 90, restText: '1,5 dəq', cue: 'tempo', variants: V([
+    ['straight-pulldown', 'Düz qolla blok dartma', 'straight-arm pulldown', 'c', 'Qol demək olar düz, qrifi buda endir.'],
+    ['db-pullover', 'Qantellə pulover', 'dumbbell pullover', 'd', 'Qanteli başın arxasına rahat həddə qədər endir.', { unit: one }],
+    ['machine-pullover', 'Pulover trenajoru', 'machine pullover', 'm', 'Dirsəklə itələ, əllə yox.']]) },
+  shrug: { extra: true, group: 'back', title: 'Trapesiya', muscle: 'Trapesiya', lo: 10, hi: 15, sets: 3, rest: 90, restText: '1,5 dəq', cue: 'tempo', variants: V([
+    ['db-shrug', 'Qantellə çiyin qaldırma', 'dumbbell shrug', 'd', 'Düz yuxarı qaldır, çiyni fırlatma.'],
+    ['barbell-shrug', 'Ştanqla çiyin qaldırma', 'barbell shrug', 'b', 'Yuxarıda bir saniyə saxla.'],
+    ['machine-shrug', 'Smitdə çiyin qaldırma', 'Smith shrug', 's', 'Qrif buda yaxın, qollar düz.']]) },
+  reardelt: { extra: true, group: 'shoulder', title: 'Arxa çiyin', muscle: 'Arxa çiyin', lo: 12, hi: 15, sets: 3, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['face-pull', 'Blokda üzə dartma', 'face pull', 'c', 'İpi alnına çək, sonda əllər arxaya baxır.'],
+    ['reverse-pecdeck', 'Tərs kəpənək trenajoru', 'reverse pec deck', 'm', 'Qolları geniş qövslə arxaya apar.'],
+    ['rear-fly', 'Əyilərək yana açma', 'bent-over rear fly', 'd', 'Gövdə yerə paralelə yaxın, yüngül çəki.', { inc: 1 }],
+    ['cable-rear', 'Blokda arxa çiyin', 'cable rear delt fly', 'c', 'Blokları çarpaz tut, qolları yana aç.', { inc: 1.25, unit: 'bir tərəf' }],
+    ['prone-y', 'Üzüüstə Y qaldırma', 'prone Y raise', 'w', 'Alın yerə baxır, baş barmaqlar yuxarı, qolları Y kimi qaldırıb 2 saniyə saxla.', { lo: 10, hi: 15 }]]) },
+  frontraise: { extra: true, group: 'shoulder', title: 'Ön çiyin', muscle: 'Ön çiyin', lo: 12, hi: 15, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['front-raise', 'Qanteli önə qaldırma', 'front raise', 'd', 'Göz səviyyəsinə qədər. Sıxmalar ön çiyni onsuz da işlədir.', { inc: 1 }],
+    ['cable-front-raise', 'Blokda önə qaldırma', 'cable front raise', 'c', 'Arxanı bloka dön, gövdə sabit.', { inc: 1.25 }]]) },
+  forearm: { extra: true, group: 'forearm', title: 'Said və tutuş', muscle: 'Said', lo: 12, hi: 15, sets: 2, rest: 60, restText: '1 dəq', cue: 'tempo', variants: V([
+    ['wrist-curl', 'Bilək bükmə', 'wrist curl', 'd', 'Said budun üstündə, yalnız bilək hərəkət edir.', { inc: 1 }],
+    ['reverse-wrist', 'Tərs bilək bükmə', 'reverse wrist curl', 'd', 'Ovuc aşağı, çox yüngül çəki.', { inc: 1 }],
+    ['reverse-curl', 'Tərs tutuşla bükmə', 'reverse curl', 'b', 'Ovuclar aşağı, bilək düz qalır.'],
+    ['cable-wrist', 'Blokda bilək bükmə', 'cable wrist curl', 'c', 'Barmaqlara qədər burax, sonra sıx.']]) },
+  oblique: { extra: true, group: 'core', title: 'Yan qarın', muscle: 'Yan qarın', lo: 10, hi: 15, sets: 2, rest: 60, restText: '1 dəq', cue: 'tempo', variants: V([
+    ['pallof', 'Blokda önə itələmə', 'Pallof press', 'c', 'Blok yanda, gövdənin dönməsinə imkan vermə.', { unit: 'bir tərəf' }],
+    ['woodchop', 'Blokda diaqonal dartma', 'cable woodchop', 'c', 'Çiyin və çanaq birlikdə dönür.', { unit: 'bir tərəf' }],
+    ['side-bend', 'Qantellə yana əyilmə', 'side bend', 'd', 'Bir əldə qantel, yalnız yana hərəkət.', { unit: one }],
+    ['bicycle', 'Velosiped qarın bükməsi', 'bicycle crunch', 'w', 'Yavaş, dirsək əks dizə tərəf.', { lo: 12, hi: 30 }]]) },
+  deadlift: { extra: true, group: 'lower', title: 'Dartma (deadlift)', muscle: 'Bel, sağrı, bud arxası', lo: 5, hi: 8, sets: 3, rest: 180, restText: '3 dəq', cue: 'rdl', variants: V([
+    ['trapbar', 'Trap-qriflə dartma', 'trap-bar deadlift', 'b', 'Çəkinin ortasında dur, ayaqla itələ.', { hard: true, inc: 5 }],
+    ['deadlift', 'Klassik dartma', 'deadlift', 'b', 'Ştanq baldıra yaxın, bel qalxana qədər düz.', { hard: true, inc: 5 }],
+    ['sumo', 'Sumo dartma', 'sumo deadlift', 'b', 'Ayaqlar geniş, dizlər barmaqlar istiqamətində.', { hard: true, inc: 5 }],
+    ['kb-deadlift', 'Kettlebell ilə dartma', 'kettlebell deadlift', 'k', 'Texnikanı öyrənmək üçün yaxşı başlanğıc.']]) },
+  lowback: { extra: true, group: 'lower', title: 'Bel açma', muscle: 'Bel, sağrı', lo: 10, hi: 15, sets: 2, rest: 75, restText: '1–1,5 dəq', cue: 'tempo', variants: V([
+    ['back-ext', 'Maili dayaqda bel açma', 'back extension', 'w', 'Bədən düz xəttə çatanda dayan, arxaya qatlanma.', { lo: 10, hi: 20 }],
+    ['back-machine', 'Bel açma trenajoru', 'machine back extension', 'm', 'Yüngül çəki, rahat amplituda.'],
+    ['bird-dog', 'Dörd ayaq üstə uzanma', 'bird dog', 'w', 'Əks qol və ayaq, çanaq tərpənmir.', { lo: 8, hi: 16 }],
+    ['superman', 'Üzüüstə qalxma', 'superman', 'w', 'Az qalx, 2 saniyə saxla.', { lo: 8, hi: 20 }]]) },
+};
